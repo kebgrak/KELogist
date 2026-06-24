@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "KeBgLogist"
+version = "1.0.0"
+id = "artifacts/kebglogist"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25553
+
+[services.development]
+run = "pnpm --filter @workspace/kebglogist run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kebglogist", "run", "build" ]
+publicDir = "artifacts/kebglogist/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25553"
+BASE_PATH = "/"

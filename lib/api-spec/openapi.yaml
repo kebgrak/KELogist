@@ -3,20 +3,36 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: KeBgLogist - Production Order & Materials Management System
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: materials
+    description: Material part numbers
+  - name: products
+    description: Products with BOM
+  - name: bom
+    description: Bill of Materials entries
+  - name: orders
+    description: Production orders
+  - name: inventory
+    description: Warehouse inventory
+  - name: weekly
+    description: Weekly processing
+  - name: summary
+    description: Material summary calculations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +40,1068 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordInput"
+      responses:
+        "200":
+          description: Password changed
+        "400":
+          description: Invalid password
+
+  # ─── MATERIALS ───────────────────────────────────────────────────────────────
+  /materials:
+    get:
+      operationId: listMaterials
+      tags: [materials]
+      summary: List all materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of materials
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Material"
+    post:
+      operationId: createMaterial
+      tags: [materials]
+      summary: Create a material
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaterialInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+
+  /materials/import:
+    post:
+      operationId: importMaterials
+      tags: [materials]
+      summary: Import materials from Excel file
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FileUpload"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /materials/{id}:
+    get:
+      operationId: getMaterial
+      tags: [materials]
+      summary: Get a material
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Material
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateMaterial
+      tags: [materials]
+      summary: Update a material
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaterialUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+    delete:
+      operationId: deleteMaterial
+      tags: [materials]
+      summary: Delete a material
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── PRODUCTS ────────────────────────────────────────────────────────────────
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/import:
+    post:
+      operationId: importProducts
+      tags: [products]
+      summary: Import product BOM from Excel file
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FileUpload"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product with its BOM
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product with BOM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductWithBom"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /products/{id}/bom:
+    get:
+      operationId: listBomEntries
+      tags: [bom]
+      summary: List BOM entries for a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: BOM entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BomEntry"
+    post:
+      operationId: addBomEntry
+      tags: [bom]
+      summary: Add a BOM entry to a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BomEntryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BomEntry"
+
+  /products/{id}/bom/{bomId}:
+    patch:
+      operationId: updateBomEntry
+      tags: [bom]
+      summary: Update a BOM entry
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: bomId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BomEntryUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BomEntry"
+    delete:
+      operationId: deleteBomEntry
+      tags: [bom]
+      summary: Delete a BOM entry
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: bomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── ORDERS ──────────────────────────────────────────────────────────────────
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List production orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekId
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [urgent, future, imported]
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create a production order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/import:
+    post:
+      operationId: importOrders
+      tags: [orders]
+      summary: Import orders from File 1B (Excel)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FileUploadWithWeek"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /orders/{id}:
+    patch:
+      operationId: updateOrder
+      tags: [orders]
+      summary: Update a production order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    delete:
+      operationId: deleteOrder
+      tags: [orders]
+      summary: Delete a production order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── INVENTORY ───────────────────────────────────────────────────────────────
+  /inventory:
+    get:
+      operationId: listInventory
+      tags: [inventory]
+      summary: List warehouse inventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inventory items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+
+  /inventory/import:
+    post:
+      operationId: importInventory
+      tags: [inventory]
+      summary: Import warehouse inventory from File 5 (Excel)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FileUploadWithWeek"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  # ─── WEEKLY PROCESSING ───────────────────────────────────────────────────────
+  /weeks:
+    get:
+      operationId: listWeeks
+      tags: [weekly]
+      summary: List all weekly processing sessions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Weeks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Week"
+    post:
+      operationId: createWeek
+      tags: [weekly]
+      summary: Create a new weekly session
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeekInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Week"
+
+  /weeks/{id}:
+    get:
+      operationId: getWeek
+      tags: [weekly]
+      summary: Get a weekly session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Week"
+
+  /weeks/current:
+    get:
+      operationId: getCurrentWeek
+      tags: [weekly]
+      summary: Get current week session
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Week"
+
+  # ─── SUMMARY ─────────────────────────────────────────────────────────────────
+  /summary/{weekId}:
+    get:
+      operationId: getMaterialSummary
+      tags: [summary]
+      summary: Get material requirements summary for a week
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialSummary"
+
+  /summary/{weekId}/export:
+    get:
+      operationId: exportSummary
+      tags: [summary]
+      summary: Export material summary as Excel file
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Excel file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # ─── AUTH ──────────────────────────────────────────────────────────────────
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    ChangePasswordInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+
+    # ─── MATERIALS ─────────────────────────────────────────────────────────────
+    Material:
+      type: object
+      required: [id, partNumber, description]
+      properties:
+        id:
+          type: string
+        partNumber:
+          type: string
+        description:
+          type: string
+        unit:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MaterialInput:
+      type: object
+      required: [partNumber, description]
+      properties:
+        partNumber:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        unit:
+          type: string
+        notes:
+          type: string
+
+    MaterialUpdate:
+      type: object
+      properties:
+        partNumber:
+          type: string
+        description:
+          type: string
+        unit:
+          type: string
+        notes:
+          type: string
+
+    # ─── PRODUCTS ──────────────────────────────────────────────────────────────
+    Product:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        bomCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+
+    ProductUpdate:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+
+    ProductWithBom:
+      type: object
+      required: [id, code, name, bom]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        bom:
+          type: array
+          items:
+            $ref: "#/components/schemas/BomEntry"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ─── BOM ───────────────────────────────────────────────────────────────────
+    BomEntry:
+      type: object
+      required: [id, productId, materialId, quantity]
+      properties:
+        id:
+          type: string
+        productId:
+          type: string
+        materialId:
+          type: string
+        partNumber:
+          type: string
+        materialDescription:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: ["string", "null"]
+
+    BomEntryInput:
+      type: object
+      required: [materialId, quantity]
+      properties:
+        materialId:
+          type: string
+        quantity:
+          type: number
+
+    BomEntryUpdate:
+      type: object
+      properties:
+        quantity:
+          type: number
+
+    # ─── ORDERS ────────────────────────────────────────────────────────────────
+    Order:
+      type: object
+      required: [id, weekId, productId, quantity, type]
+      properties:
+        id:
+          type: string
+        weekId:
+          type: string
+        productId:
+          type: string
+        productCode:
+          type: string
+        productName:
+          type: string
+        quantity:
+          type: number
+        type:
+          type: string
+          enum: [urgent, future, imported]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    OrderInput:
+      type: object
+      required: [weekId, productId, quantity, type]
+      properties:
+        weekId:
+          type: string
+        productId:
+          type: string
+        quantity:
+          type: number
+        type:
+          type: string
+          enum: [urgent, future, imported]
+        notes:
+          type: string
+
+    OrderUpdate:
+      type: object
+      properties:
+        quantity:
+          type: number
+        type:
+          type: string
+          enum: [urgent, future, imported]
+        notes:
+          type: string
+
+    # ─── INVENTORY ─────────────────────────────────────────────────────────────
+    InventoryItem:
+      type: object
+      required: [id, weekId, materialId, quantity]
+      properties:
+        id:
+          type: string
+        weekId:
+          type: string
+        materialId:
+          type: string
+        partNumber:
+          type: string
+        materialDescription:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: ["string", "null"]
+
+    # ─── WEEKS ─────────────────────────────────────────────────────────────────
+    Week:
+      type: object
+      required: [id, label, startDate, status]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, closed]
+        inventoryImported:
+          type: boolean
+        ordersImported:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    WeekInput:
+      type: object
+      required: [label, startDate]
+      properties:
+        label:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+
+    # ─── SUMMARY ───────────────────────────────────────────────────────────────
+    SummaryRow:
+      type: object
+      required: [materialId, partNumber, description, required, inStock, difference]
+      properties:
+        materialId:
+          type: string
+        partNumber:
+          type: string
+        description:
+          type: string
+        unit:
+          type: ["string", "null"]
+        required:
+          type: number
+        inStock:
+          type: number
+        difference:
+          type: number
+
+    MaterialSummary:
+      type: object
+      required: [weekId, weekLabel, rows, totals]
+      properties:
+        weekId:
+          type: string
+        weekLabel:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummaryRow"
+        totals:
+          type: object
+          required: [totalRequired, totalInStock, totalDifference]
+          properties:
+            totalRequired:
+              type: number
+            totalInStock:
+              type: number
+            totalDifference:
+              type: number
+
+    ImportResult:
+      type: object
+      required: [imported, skipped, errors]
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: string
+        message:
+          type: ["string", "null"]
+
+    FileUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+
+    FileUploadWithWeek:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        weekId:
+          type: string
