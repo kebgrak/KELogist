@@ -7,6 +7,29 @@ import { readXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
+function pickCol(row: Record<string, unknown>, keys: string[]): unknown {
+  const lower = keys.map((k) => k.toLowerCase());
+  for (const [k, v] of Object.entries(row)) {
+    if (lower.some((pat) => k.toLowerCase().includes(pat))) return v;
+  }
+  return undefined;
+}
+
+function detectPartNumber(row: Record<string, unknown>): string {
+  const v = pickCol(row, ["part number", "partnumber", "part_number", "материал", "артикул", "партномер", "part no", "partno", "mat.", "mat "]);
+  return String(v ?? "").trim();
+}
+
+function detectQuantity(row: Record<string, unknown>): number {
+  const v = pickCol(row, ["quantity", "qty", "наличност", "количество", "кол-во", "кол.", "stock", "amount"]);
+  return parseFloat(String(v ?? "0"));
+}
+
+function detectDescription(row: Record<string, unknown>): string {
+  const v = pickCol(row, ["description", "описание", "наименование", "name", "naziv", "name "]);
+  return String(v ?? "").trim();
+}
+
 router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
   const { weekId } = req.query as { weekId?: string };
 
@@ -43,6 +66,9 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
 
   const rows = await readXlsxBuffer(req.file.buffer);
 
+  const fileHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const sampleRow = rows[0] ?? {};
+
   let imported = 0;
   let skipped = 0;
   const errors: string[] = [];
@@ -50,18 +76,17 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
   await db.delete(inventoryItemsTable).where(eq(inventoryItemsTable.weekId, parseInt(weekId, 10)));
 
   for (const row of rows) {
-    const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["Материал"] ?? row["PartNumber"] ?? "").trim();
-    const qtyRaw = row["Quantity"] ?? row["Наличност"] ?? row["quantity"] ?? row["Stock"] ?? 0;
-    const quantity = parseFloat(String(qtyRaw));
+    const partNumber = detectPartNumber(row);
+    const quantity = detectQuantity(row);
 
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
       let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
       if (!mat) {
-        const descRaw = String(row["Description"] ?? row["Описание"] ?? row["Наименование"] ?? "").trim();
+        const desc = detectDescription(row) || partNumber;
         const [created] = await db.insert(materialsTable)
-          .values({ partNumber, description: descRaw || partNumber, unit: "бр." })
+          .values({ partNumber, description: desc, unit: "бр." })
           .returning();
         mat = created;
       }
@@ -75,7 +100,7 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
   }
 
   await db.update(weeksTable).set({ inventoryImported: true }).where(eq(weeksTable.id, parseInt(weekId, 10)));
-  res.json({ imported, skipped, errors, message: `Imported ${imported} inventory items` });
+  res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Imported ${imported} inventory items` });
 });
 
 router.post("/inventory/import-additions", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
@@ -85,6 +110,9 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
 
   const rows = await readXlsxBuffer(req.file.buffer);
 
+  const fileHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const sampleRow = rows[0] ?? {};
+
   let imported = 0;
   let skipped = 0;
   const errors: string[] = [];
@@ -92,18 +120,17 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
   const wId = parseInt(weekId, 10);
 
   for (const row of rows) {
-    const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["Материал"] ?? row["PartNumber"] ?? "").trim();
-    const qtyRaw = row["Quantity"] ?? row["Наличност"] ?? row["quantity"] ?? row["Stock"] ?? row["Количество"] ?? 0;
-    const quantity = parseFloat(String(qtyRaw));
+    const partNumber = detectPartNumber(row);
+    const quantity = detectQuantity(row);
 
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
       let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
       if (!mat) {
-        const descRaw = String(row["Description"] ?? row["Описание"] ?? row["Наименование"] ?? "").trim();
+        const desc = detectDescription(row) || partNumber;
         const [created] = await db.insert(materialsTable)
-          .values({ partNumber, description: descRaw || partNumber, unit: "бр." })
+          .values({ partNumber, description: desc, unit: "бр." })
           .returning();
         mat = created;
       }
@@ -130,7 +157,7 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
   }
 
   await db.update(weeksTable).set({ ordersImported: true }).where(eq(weeksTable.id, wId));
-  res.json({ imported, skipped, errors, message: `Added ${imported} inventory items from File 1B` });
+  res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Added ${imported} inventory items from File 1B` });
 });
 
 export default router;

@@ -76,11 +76,19 @@ export default function WeekDetail() {
       { data: { file, weekId } },
       {
         onSuccess: (res) => {
-          toast({ title: "Inventory imported (File 5)", description: `Imported ${res.imported} items` });
+          if (res.imported === 0 && res.fileHeaders && res.fileHeaders.length > 0) {
+            toast({
+              title: "Нищо не е импортирано",
+              description: `Открити колони: ${res.fileHeaders.join(", ")}`,
+              variant: "destructive",
+            });
+          } else {
+            toast({ title: "File 5 импортиран", description: `Импортирани ${res.imported} материала${res.skipped ? `, пропуснати ${res.skipped}` : ""}` });
+          }
           queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
         },
         onError: () => {
-          toast({ title: "Import failed", variant: "destructive" });
+          toast({ title: "Грешка при импорт", variant: "destructive" });
         }
       }
     );
@@ -95,11 +103,19 @@ export default function WeekDetail() {
       { data: { file, weekId } },
       {
         onSuccess: (res) => {
-          toast({ title: "File 1B imported", description: `Added ${res.imported} material quantities to inventory` });
+          if (res.imported === 0 && res.fileHeaders && res.fileHeaders.length > 0) {
+            toast({
+              title: "Нищо не е импортирано",
+              description: `Открити колони: ${res.fileHeaders.join(", ")}`,
+              variant: "destructive",
+            });
+          } else {
+            toast({ title: "File 1B импортиран", description: `Добавени ${res.imported} количества${res.skipped ? `, пропуснати ${res.skipped}` : ""}` });
+          }
           queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
         },
         onError: () => {
-          toast({ title: "Import failed", variant: "destructive" });
+          toast({ title: "Грешка при импорт", variant: "destructive" });
         }
       }
     );
