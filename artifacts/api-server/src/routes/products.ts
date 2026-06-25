@@ -46,6 +46,10 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
 
   const rawRows = await readXlsxBuffer(req.file.buffer);
 
+  // Debug: capture raw headers and first sample row
+  const fileHeaders = rawRows.length > 0 ? Object.keys(rawRows[0]) : [];
+  const sampleRow = rawRows.length > 0 ? rawRows[0] : {};
+
   // Step 1 — parse & group by productCode, then deduplicate materials within each product
   type MatEntry = { partNumber: string; description: string; unit: string | null; quantity: number; dupCount: number; };
   type ProductGroup = { productName: string; materials: Map<string, MatEntry> };
@@ -142,7 +146,7 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
   }
   if (skipped > 0) parts.push(`${skipped} пропуснати`);
 
-  res.json({ imported, skipped, mergedCount, materialsMissing, materialsCreated, errors, message: parts.join(", ") });
+  res.json({ imported, skipped, mergedCount, materialsMissing, materialsCreated, errors, message: parts.join(", "), fileHeaders, sampleRow });
 });
 
 router.get("/products/export", requireAuth, async (req, res): Promise<void> => {

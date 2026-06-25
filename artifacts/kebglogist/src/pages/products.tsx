@@ -27,6 +27,7 @@ export default function Products() {
   const [search, setSearch] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [importDebug, setImportDebug] = useState<{ headers: string[]; sample: Record<string, unknown> } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -116,6 +117,9 @@ export default function Products() {
             description: res.message,
             variant: hasErrors ? "destructive" : "default",
           });
+          if ((res as any).fileHeaders) {
+            setImportDebug({ headers: (res as any).fileHeaders, sample: (res as any).sampleRow ?? {} });
+          }
           queryClient.invalidateQueries({ queryKey: ["/api/products"] });
           queryClient.invalidateQueries({ queryKey: ["/api/materials"] });
         },
@@ -290,6 +294,48 @@ export default function Products() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!importDebug} onOpenChange={() => setImportDebug(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>🔍 Открити колони в Excel файла</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-sm">
+            <div>
+              <p className="font-semibold mb-2">Заглавия на колони ({importDebug?.headers.length ?? 0} бр.):</p>
+              <div className="flex flex-wrap gap-1">
+                {importDebug?.headers.map((h, i) => (
+                  <span key={i} className="bg-muted px-2 py-0.5 rounded font-mono text-xs border">{h || "(празно)"}</span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="font-semibold mb-2">Първи ред (примерни стойности):</p>
+              <div className="rounded border overflow-auto max-h-48">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-2 py-1 text-left">Колона</th>
+                      <th className="px-2 py-1 text-left">Стойност</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importDebug?.headers.map((h, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="px-2 py-1 font-mono font-semibold">{h || "(празно)"}</td>
+                        <td className="px-2 py-1">{String(importDebug.sample[h] ?? "")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p className="text-muted-foreground text-xs">Тази информация помага за диагностика на колонното съпоставяне.</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setImportDebug(null)}>Затвори</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
