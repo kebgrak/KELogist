@@ -15,7 +15,7 @@ A full-stack production order and materials management system for manufacturing 
 ## Default credentials
 
 - Username: `admin`
-- Password: `Admin@123`
+- Password: `KeAdm26!`
 
 ## Stack
 
