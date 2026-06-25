@@ -110,14 +110,17 @@ export default function Products() {
       { data: { file } },
       {
         onSuccess: (res) => {
+          const hasErrors = res.errors.length > 0;
           toast({
-            title: "Import complete",
-            description: `Imported ${res.imported}, skipped ${res.skipped}, errors: ${res.errors.length}`,
+            title: hasErrors ? "Импортът завърши с предупреждения" : "Импортът завърши",
+            description: res.message,
+            variant: hasErrors ? "destructive" : "default",
           });
           queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/materials"] });
         },
         onError: () => {
-          toast({ title: "Import failed", variant: "destructive" });
+          toast({ title: "Грешка при импорт", variant: "destructive" });
         }
       }
     );

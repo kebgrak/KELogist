@@ -48,12 +48,16 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
 
   let imported = 0;
   let skipped = 0;
+  let materialsMissing = 0;
+  let materialsCreated = 0;
   const errors: string[] = [];
 
   for (const row of rows) {
     const productCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Код"] ?? "").trim();
     const productName = String(row["Product Name"] ?? row["productName"] ?? row["Изделие"] ?? row["Наименование"] ?? "").trim();
     const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["PartNumber"] ?? row["Материал"] ?? "").trim();
+    const description = String(row["Description"] ?? row["description"] ?? row["Описание"] ?? row["Наименование материал"] ?? "").trim();
+    const unit = String(row["Unit"] ?? row["unit"] ?? row["Мерна единица"] ?? row["UM"] ?? "").trim() || null;
     const qtyRaw = row["Quantity"] ?? row["quantity"] ?? row["Количество"] ?? row["qty"] ?? 0;
     const quantity = parseFloat(String(qtyRaw));
 
@@ -64,8 +68,22 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
       if (!prod) {
         [prod] = await db.insert(productsTable).values({ code: productCode, name: productName || productCode }).returning();
       }
-      const [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
-      if (!mat) { errors.push(`Material not found: ${partNumber}`); skipped++; continue; }
+
+      let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
+      if (!mat) {
+        materialsMissing++;
+        try {
+          [mat] = await db
+            .insert(materialsTable)
+            .values({ partNumber, description: description || partNumber, unit })
+            .returning();
+          materialsCreated++;
+        } catch (createErr) {
+          errors.push(`Failed to create material ${partNumber}: ${String(createErr)}`);
+          skipped++;
+          continue;
+        }
+      }
 
       await db
         .insert(bomEntriesTable)
@@ -78,7 +96,13 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
     }
   }
 
-  res.json({ imported, skipped, errors, message: `Imported ${imported} BOM entries` });
+  const parts: string[] = [`Импортирани ${imported} BOM записа`];
+  if (materialsMissing > 0) {
+    parts.push(`${materialsMissing} липсващи материала — ${materialsCreated} добавени`);
+  }
+  if (skipped > 0) parts.push(`${skipped} пропуснати`);
+
+  res.json({ imported, skipped, materialsMissing, materialsCreated, errors, message: parts.join(", ") });
 });
 
 router.get("/products/export", requireAuth, async (req, res): Promise<void> => {
