@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, productsTable, materialsTable, bomEntriesTable } from "@workspace/db";
-import { eq, ilike, or, count, sql } from "drizzle-orm";
+import { eq, ilike, or, count } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer, writeXlsxBuffer } from "../lib/excel";
@@ -46,14 +46,16 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
 
   const rawRows = await readXlsxBuffer(req.file.buffer);
 
-  type MergedRow = { productCode: string; productName: string; partNumber: string; description: string; unit: string | null; quantity: number; count: number; };
-  const merged = new Map<string, MergedRow>();
+  // Step 1 — parse & group by productCode, then deduplicate materials within each product
+  type MatEntry = { partNumber: string; description: string; unit: string | null; quantity: number; dupCount: number; };
+  type ProductGroup = { productName: string; materials: Map<string, MatEntry> };
+  const byProduct = new Map<string, ProductGroup>();
   let skippedInvalid = 0;
 
   for (const row of rawRows) {
-    const productCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Код"] ?? "").trim();
-    const productName = String(row["Product Name"] ?? row["productName"] ?? row["Изделие"] ?? row["Наименование"] ?? "").trim();
-    const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["PartNumber"] ?? row["Материал"] ?? "").trim();
+    const productCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Изделие"] ?? "").trim();
+    const productName = String(row["Product Name"] ?? row["productName"] ?? row["Наименование изделие"] ?? row["Наименование"] ?? "").trim();
+    const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["PartNumber"] ?? row["Материал"] ?? row["Код"] ?? "").trim();
     const description = String(row["Description"] ?? row["description"] ?? row["Описание"] ?? row["Наименование материал"] ?? "").trim();
     const unit = String(row["Unit"] ?? row["unit"] ?? row["Мерна единица"] ?? row["UM"] ?? "").trim() || null;
     const qtyRaw = row["Quantity"] ?? row["quantity"] ?? row["Количество"] ?? row["qty"] ?? 0;
@@ -61,62 +63,77 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
 
     if (!productCode || !partNumber || isNaN(quantity)) { skippedInvalid++; continue; }
 
-    const key = `${productCode}||${partNumber}`;
-    const existing = merged.get(key);
+    if (!byProduct.has(productCode)) {
+      byProduct.set(productCode, { productName, materials: new Map() });
+    }
+    const group = byProduct.get(productCode)!;
+    const existing = group.materials.get(partNumber);
     if (existing) {
       existing.quantity += quantity;
-      existing.count++;
+      existing.dupCount++;
     } else {
-      merged.set(key, { productCode, productName, partNumber, description, unit, quantity, count: 1 });
+      group.materials.set(partNumber, { partNumber, description, unit, quantity, dupCount: 0 });
     }
   }
 
-  const mergedCount = [...merged.values()].filter(r => r.count > 1).length;
-  const rows = [...merged.values()];
-
+  // Step 2 — process each product: upsert product, replace BOM
   let imported = 0;
   let skipped = skippedInvalid;
+  let mergedCount = 0;
   let materialsMissing = 0;
   let materialsCreated = 0;
   const errors: string[] = [];
 
-  for (const row of rows) {
-    const { productCode, productName, partNumber, description, unit, quantity } = row;
-
+  for (const [productCode, group] of byProduct) {
     try {
-      let [prod] = await db.select().from(productsTable).where(eq(productsTable.code, productCode));
-      if (!prod) {
-        [prod] = await db.insert(productsTable).values({ code: productCode, name: productName || productCode }).returning();
-      }
+      // Upsert product — create if not exists, update name if exists
+      const [prod] = await db
+        .insert(productsTable)
+        .values({ code: productCode, name: group.productName || productCode })
+        .onConflictDoUpdate({
+          target: productsTable.code,
+          set: { name: group.productName || productCode, updatedAt: new Date() },
+        })
+        .returning();
 
-      let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
-      if (!mat) {
-        materialsMissing++;
+      // Delete existing BOM entries for this product (full replace)
+      await db.delete(bomEntriesTable).where(eq(bomEntriesTable.productId, prod.id));
+
+      // Insert new BOM entries
+      for (const mat of group.materials.values()) {
+        if (mat.dupCount > 0) mergedCount++;
+
         try {
-          [mat] = await db
-            .insert(materialsTable)
-            .values({ partNumber, description: description || partNumber, unit })
-            .returning();
-          materialsCreated++;
-        } catch (createErr) {
-          errors.push(`Failed to create material ${partNumber}: ${String(createErr)}`);
+          let [matRow] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, mat.partNumber));
+          if (!matRow) {
+            materialsMissing++;
+            try {
+              [matRow] = await db
+                .insert(materialsTable)
+                .values({ partNumber: mat.partNumber, description: mat.description || mat.partNumber, unit: mat.unit })
+                .returning();
+              materialsCreated++;
+            } catch (createErr) {
+              errors.push(`Грешка при създаване на материал ${mat.partNumber}: ${String(createErr)}`);
+              skipped++;
+              continue;
+            }
+          }
+
+          await db.insert(bomEntriesTable).values({ productId: prod.id, materialId: matRow.id, quantity: String(mat.quantity) });
+          imported++;
+        } catch (matErr) {
+          errors.push(`Грешка за материал ${mat.partNumber}: ${String(matErr)}`);
           skipped++;
-          continue;
         }
       }
-
-      await db
-        .insert(bomEntriesTable)
-        .values({ productId: prod.id, materialId: mat.id, quantity: String(quantity) })
-        .onConflictDoNothing();
-      imported++;
     } catch (err) {
-      errors.push(`Row error: ${String(err)}`);
+      errors.push(`Грешка за продукт ${productCode}: ${String(err)}`);
       skipped++;
     }
   }
 
-  const parts: string[] = [`Импортирани ${imported} BOM записа`];
+  const parts: string[] = [`Импортирани ${imported} BOM записа за ${byProduct.size} ${byProduct.size === 1 ? "продукт" : "продукта"}`];
   if (mergedCount > 0) {
     parts.push(`${mergedCount} ${mergedCount === 1 ? "материал обединен" : "материала обединени"}`);
   }
