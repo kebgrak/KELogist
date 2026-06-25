@@ -44,15 +44,13 @@ router.post("/products", requireAuth, async (req, res): Promise<void> => {
 router.post("/products/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
 
-  const rows = await readXlsxBuffer(req.file.buffer);
+  const rawRows = await readXlsxBuffer(req.file.buffer);
 
-  let imported = 0;
-  let skipped = 0;
-  let materialsMissing = 0;
-  let materialsCreated = 0;
-  const errors: string[] = [];
+  type MergedRow = { productCode: string; productName: string; partNumber: string; description: string; unit: string | null; quantity: number; count: number; };
+  const merged = new Map<string, MergedRow>();
+  let skippedInvalid = 0;
 
-  for (const row of rows) {
+  for (const row of rawRows) {
     const productCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Код"] ?? "").trim();
     const productName = String(row["Product Name"] ?? row["productName"] ?? row["Изделие"] ?? row["Наименование"] ?? "").trim();
     const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["PartNumber"] ?? row["Материал"] ?? "").trim();
@@ -61,7 +59,29 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
     const qtyRaw = row["Quantity"] ?? row["quantity"] ?? row["Количество"] ?? row["qty"] ?? 0;
     const quantity = parseFloat(String(qtyRaw));
 
-    if (!productCode || !partNumber || isNaN(quantity)) { skipped++; continue; }
+    if (!productCode || !partNumber || isNaN(quantity)) { skippedInvalid++; continue; }
+
+    const key = `${productCode}||${partNumber}`;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.quantity += quantity;
+      existing.count++;
+    } else {
+      merged.set(key, { productCode, productName, partNumber, description, unit, quantity, count: 1 });
+    }
+  }
+
+  const mergedCount = [...merged.values()].filter(r => r.count > 1).length;
+  const rows = [...merged.values()];
+
+  let imported = 0;
+  let skipped = skippedInvalid;
+  let materialsMissing = 0;
+  let materialsCreated = 0;
+  const errors: string[] = [];
+
+  for (const row of rows) {
+    const { productCode, productName, partNumber, description, unit, quantity } = row;
 
     try {
       let [prod] = await db.select().from(productsTable).where(eq(productsTable.code, productCode));
@@ -97,12 +117,15 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
   }
 
   const parts: string[] = [`Импортирани ${imported} BOM записа`];
+  if (mergedCount > 0) {
+    parts.push(`${mergedCount} ${mergedCount === 1 ? "материал обединен" : "материала обединени"}`);
+  }
   if (materialsMissing > 0) {
     parts.push(`${materialsMissing} липсващи материала — ${materialsCreated} добавени`);
   }
   if (skipped > 0) parts.push(`${skipped} пропуснати`);
 
-  res.json({ imported, skipped, materialsMissing, materialsCreated, errors, message: parts.join(", ") });
+  res.json({ imported, skipped, mergedCount, materialsMissing, materialsCreated, errors, message: parts.join(", ") });
 });
 
 router.get("/products/export", requireAuth, async (req, res): Promise<void> => {
