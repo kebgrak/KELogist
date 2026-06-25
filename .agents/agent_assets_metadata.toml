@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "4g8gP4u8NN_Ig_9qV-6mA"
+uri = "file://File5_Inventory_Template.xlsx"
+type = "table"
+title = "Шаблон File 5 — Складова наличност"
+
+[[outputs]]
+id = "iL6HP8RSUEWoqvzt-mDY5"
+uri = "file://File1B_Additions_Template.xlsx"
+type = "table"
+title = "Шаблон File 1B — Постъпления на материали"

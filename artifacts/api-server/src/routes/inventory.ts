@@ -57,8 +57,14 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
-      const [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
-      if (!mat) { errors.push(`Material not found: ${partNumber}`); skipped++; continue; }
+      let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
+      if (!mat) {
+        const descRaw = String(row["Description"] ?? row["Описание"] ?? row["Наименование"] ?? "").trim();
+        const [created] = await db.insert(materialsTable)
+          .values({ partNumber, description: descRaw || partNumber, unit: "бр." })
+          .returning();
+        mat = created;
+      }
 
       await db.insert(inventoryItemsTable).values({ weekId: parseInt(weekId, 10), materialId: mat.id, quantity: String(quantity) });
       imported++;
@@ -93,8 +99,14 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
-      const [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
-      if (!mat) { errors.push(`Material not found: ${partNumber}`); skipped++; continue; }
+      let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
+      if (!mat) {
+        const descRaw = String(row["Description"] ?? row["Описание"] ?? row["Наименование"] ?? "").trim();
+        const [created] = await db.insert(materialsTable)
+          .values({ partNumber, description: descRaw || partNumber, unit: "бр." })
+          .returning();
+        mat = created;
+      }
 
       const [existing] = await db
         .select()
