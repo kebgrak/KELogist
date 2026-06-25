@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
-import * as XLSX from "xlsx";
+import { writeXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
@@ -128,12 +128,7 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Shortage": summary.totals.totalShortage,
   });
 
-  const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(data);
-  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 22 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(workbook, sheet, `Summary ${summary.weekLabel}`);
-
-  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 22, 12]);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="summary-${summary.weekLabel}.xlsx"`);
   res.send(buffer);

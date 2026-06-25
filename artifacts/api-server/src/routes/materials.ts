@@ -3,7 +3,7 @@ import { db, materialsTable } from "@workspace/db";
 import { eq, ilike, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { upload } from "../lib/upload";
-import * as XLSX from "xlsx";
+import { readXlsxBuffer, writeXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
@@ -46,9 +46,7 @@ router.post("/materials/import", requireAuth, upload.single("file"), async (req,
     return;
   }
 
-  const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  const rows = await readXlsxBuffer(req.file.buffer);
 
   let imported = 0;
   let skipped = 0;
@@ -92,12 +90,7 @@ router.get("/materials/export", requireAuth, async (req, res): Promise<void> => 
     "Notes": m.notes ?? "",
   }));
 
-  const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(data);
-  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(workbook, sheet, "Materials");
-
-  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  const buffer = await writeXlsxBuffer(data, "Materials", [20, 40, 10, 30]);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="materials.xlsx"`);
   res.send(buffer);

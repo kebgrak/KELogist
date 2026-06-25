@@ -3,7 +3,7 @@ import { db, ordersTable, productsTable, weeksTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { upload } from "../lib/upload";
-import * as XLSX from "xlsx";
+import { readXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
@@ -71,9 +71,7 @@ router.post("/orders/import", requireAuth, upload.single("file"), async (req, re
   const { weekId } = req.body as { weekId?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
 
-  const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  const rows = await readXlsxBuffer(req.file.buffer);
 
   let imported = 0;
   let skipped = 0;
