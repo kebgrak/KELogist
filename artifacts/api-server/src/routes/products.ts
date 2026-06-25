@@ -44,6 +44,8 @@ router.post("/products", requireAuth, async (req, res): Promise<void> => {
 router.post("/products/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
 
+  const productCodeOverride = String(req.body?.productCodeOverride ?? "").trim() || null;
+
   const rawRows = await readXlsxBuffer(req.file.buffer);
 
   // Debug: capture raw headers and first sample row
@@ -57,7 +59,8 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
   let skippedInvalid = 0;
 
   for (const row of rawRows) {
-    const productCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Изделие"] ?? "").trim();
+    const rawProductCode = String(row["Product Code"] ?? row["productCode"] ?? row["Код изделие"] ?? row["Изделие"] ?? "").trim();
+    const productCode = productCodeOverride ?? rawProductCode;
     const productName = String(row["Product Name"] ?? row["productName"] ?? row["Наименование изделие"] ?? row["Наименование"] ?? "").trim();
     const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["PartNumber"] ?? row["Материал"] ?? row["Код"] ?? "").trim();
     const description = String(row["Description"] ?? row["description"] ?? row["Описание"] ?? row["Наименование материал"] ?? "").trim();

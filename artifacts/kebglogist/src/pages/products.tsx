@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useListProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, useImportProducts, Product } from "@workspace/api-client-react";
+import { useListProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, Product } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Plus, Search, FileUp, FileDown, Pencil, Trash2, Loader2, ChevronRight } from "lucide-react";
+import { Plus, Search, FileUp, FileDown, Pencil, Trash2, Loader2, ChevronRight, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -28,15 +29,18 @@ export default function Products() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [importDebug, setImportDebug] = useState<{ headers: string[]; sample: Record<string, unknown> } | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importProductCode, setImportProductCode] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const [isImporting, setIsImporting] = useState(false);
   const { token } = useAuth();
   const { data: products, isLoading } = useListProducts({ search });
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
   const deleteMutation = useDeleteProduct();
-  const importMutation = useImportProducts();
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -103,32 +107,42 @@ export default function Products() {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    importMutation.mutate(
-      { data: { file } },
-      {
-        onSuccess: (res) => {
-          const hasErrors = res.errors.length > 0;
-          toast({
-            title: hasErrors ? "Импортът завърши с предупреждения" : "Импортът завърши",
-            description: res.message,
-            variant: hasErrors ? "destructive" : "default",
-          });
-          if ((res as any).fileHeaders) {
-            setImportDebug({ headers: (res as any).fileHeaders, sample: (res as any).sampleRow ?? {} });
-          }
-          queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/materials"] });
-        },
-        onError: () => {
-          toast({ title: "Грешка при импорт", variant: "destructive" });
-        }
+  const handleImportSubmit = async () => {
+    if (!importFile || !importProductCode.trim()) return;
+    setIsImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", importFile);
+      formData.append("productCodeOverride", importProductCode.trim());
+      const resp = await fetch("/api/products/import", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const res = await resp.json();
+      if (!resp.ok) {
+        toast({ title: "Грешка при импорт", description: res.error ?? "Неизвестна грешка", variant: "destructive" });
+        return;
       }
-    );
-    e.target.value = '';
+      const hasErrors = Array.isArray(res.errors) && res.errors.length > 0;
+      toast({
+        title: hasErrors ? "Импортът завърши с предупреждения" : "Импортът завърши",
+        description: res.message,
+        variant: hasErrors ? "destructive" : "default",
+      });
+      if (res.fileHeaders) {
+        setImportDebug({ headers: res.fileHeaders, sample: res.sampleRow ?? {} });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/materials"] });
+      setIsImportOpen(false);
+      setImportFile(null);
+      setImportProductCode("");
+    } catch {
+      toast({ title: "Грешка при импорт", variant: "destructive" });
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   return (
@@ -139,23 +153,10 @@ export default function Products() {
           <p className="text-muted-foreground">Manage end products and import BOMs</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="relative">
-            <input
-              type="file"
-              id="file-upload-products"
-              className="hidden"
-              accept=".xlsx,.xls"
-              onChange={handleFileUpload}
-            />
-            <label htmlFor="file-upload-products">
-              <Button variant="outline" asChild disabled={importMutation.isPending}>
-                <span>
-                  {importMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
-                  Import BOMs
-                </span>
-              </Button>
-            </label>
-          </div>
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} disabled={isImporting}>
+            {isImporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
+            Import BOMs
+          </Button>
           <Button variant="outline" asChild>
             <a href={`/api/products/export?token=${token}`} target="_blank" rel="noopener noreferrer">
               <FileDown className="w-4 h-4 mr-2" />
@@ -240,6 +241,56 @@ export default function Products() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={isImportOpen} onOpenChange={(open) => { if (!isImporting) { setIsImportOpen(open); if (!open) { setImportFile(null); setImportProductCode(""); } } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Импорт на БОМ от Excel</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="import-product-code">Код на продукт <span className="text-muted-foreground font-normal">(задължително)</span></Label>
+              <Input
+                id="import-product-code"
+                placeholder="напр. 10089473-000"
+                value={importProductCode}
+                onChange={(e) => setImportProductCode(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Всички редове от файла ще се групират под този продукт.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Excel файл</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  id="file-upload-products"
+                  className="hidden"
+                  accept=".xlsx,.xls"
+                  onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                />
+                <label htmlFor="file-upload-products" className="flex-1">
+                  <Button variant="outline" asChild className="w-full justify-start">
+                    <span>
+                      <FileUp className="w-4 h-4 mr-2" />
+                      {importFile ? importFile.name : "Избери файл..."}
+                    </span>
+                  </Button>
+                </label>
+                {importFile && <Button variant="ghost" size="icon" onClick={() => setImportFile(null)}><X className="w-4 h-4" /></Button>}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsImportOpen(false)} disabled={isImporting}>Отказ</Button>
+            <Button
+              onClick={handleImportSubmit}
+              disabled={!importFile || !importProductCode.trim() || isImporting}
+            >
+              {isImporting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Импортиране...</> : "Импортирай"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent>
