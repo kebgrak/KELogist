@@ -1,6 +1,6 @@
 import { useParams, Link } from "wouter";
 import { useGetMaterialSummary, useGetWeek } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2, Download, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -31,7 +31,7 @@ export default function Summary() {
 
   if (!summary || !week) return <div className="p-8">Summary not found.</div>;
 
-  const negativeRowsCount = summary.rows.filter(r => r.difference < 0).length;
+  const shortageRowsCount = summary.rows.filter(r => r.shortage < 0).length;
 
   return (
     <div className="p-8 space-y-6">
@@ -50,8 +50,8 @@ export default function Summary() {
         
         <div className="flex items-center gap-3">
           <div className="px-4 py-2 bg-background border rounded-md text-sm font-medium flex items-center gap-2">
-            {negativeRowsCount > 0 ? (
-              <><AlertCircle className="w-4 h-4 text-destructive" /> {negativeRowsCount} shortages</>
+            {shortageRowsCount > 0 ? (
+              <><AlertCircle className="w-4 h-4 text-destructive" /> {shortageRowsCount} materials with shortage</>
             ) : (
               <><CheckCircle2 className="w-4 h-4 text-green-500" /> All materials sufficient</>
             )}
@@ -65,13 +65,21 @@ export default function Summary() {
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Required</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Required — Urgent</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{summary.totals.totalRequired.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-orange-600">{summary.totals.totalRequiredUrgent.toFixed(2)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Required — Future</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{summary.totals.totalRequiredFuture.toFixed(2)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -84,11 +92,11 @@ export default function Summary() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Net Difference</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Shortage</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${summary.totals.totalDifference < 0 ? "text-destructive" : "text-green-600"}`}>
-              {summary.totals.totalDifference > 0 ? "+" : ""}{summary.totals.totalDifference.toFixed(2)}
+            <div className={`text-2xl font-bold ${summary.totals.totalShortage < 0 ? "text-destructive" : "text-green-600"}`}>
+              {summary.totals.totalShortage < 0 ? "" : "+"}{summary.totals.totalShortage.toFixed(2)}
             </div>
           </CardContent>
         </Card>
@@ -98,37 +106,43 @@ export default function Summary() {
         <CardHeader className="py-4">
           <CardTitle className="text-lg">Detailed Breakdown</CardTitle>
         </CardHeader>
-        <div className="rounded-b-md border-t overflow-hidden">
+        <div className="rounded-b-md border-t overflow-auto">
           <Table>
             <TableHeader className="bg-muted/80 sticky top-0 backdrop-blur-sm z-10">
               <TableRow>
-                <TableHead className="w-[150px]">Part Number</TableHead>
+                <TableHead className="w-[140px]">Part Number</TableHead>
                 <TableHead>Description</TableHead>
-                <TableHead className="w-[80px]">Unit</TableHead>
-                <TableHead className="w-[120px] text-right">Required</TableHead>
-                <TableHead className="w-[120px] text-right">In Stock</TableHead>
-                <TableHead className="w-[120px] text-right">Difference</TableHead>
+                <TableHead className="w-[60px]">Unit</TableHead>
+                <TableHead className="w-[110px] text-right text-orange-600">Req. Urgent</TableHead>
+                <TableHead className="w-[110px] text-right text-blue-600">Req. Future</TableHead>
+                <TableHead className="w-[100px] text-right">In Stock</TableHead>
+                <TableHead className="w-[130px] text-right">After Urgent</TableHead>
+                <TableHead className="w-[100px] text-right">Shortage</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {summary.rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                     No materials required for this week's orders.
                   </TableCell>
                 </TableRow>
               ) : (
                 summary.rows.map((row) => {
-                  const isNegative = row.difference < 0;
+                  const hasShortage = row.shortage < 0;
                   return (
-                    <TableRow key={row.materialId} className={`group ${isNegative ? "bg-red-50/30 dark:bg-red-950/10" : ""}`}>
+                    <TableRow key={row.materialId} className={hasShortage ? "bg-red-50/40 dark:bg-red-950/10" : ""}>
                       <TableCell className="font-medium font-mono text-sm">{row.partNumber}</TableCell>
                       <TableCell>{row.description}</TableCell>
                       <TableCell className="text-muted-foreground">{row.unit || "-"}</TableCell>
-                      <TableCell className="text-right font-medium">{row.required.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium text-orange-600">{row.requiredUrgent.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium text-blue-600">{row.requiredFuture.toFixed(2)}</TableCell>
                       <TableCell className="text-right">{row.inStock.toFixed(2)}</TableCell>
-                      <TableCell className={`text-right font-bold ${isNegative ? "text-destructive" : "text-green-600"}`}>
-                        {row.difference > 0 ? "+" : ""}{row.difference.toFixed(2)}
+                      <TableCell className={`text-right font-medium ${row.availableAfterUrgent < 0 ? "text-destructive" : "text-green-600"}`}>
+                        {row.availableAfterUrgent > 0 ? "+" : ""}{row.availableAfterUrgent.toFixed(2)}
+                      </TableCell>
+                      <TableCell className={`text-right font-bold ${hasShortage ? "text-destructive" : "text-green-600"}`}>
+                        {row.shortage > 0 ? "+" : ""}{row.shortage.toFixed(2)}
                       </TableCell>
                     </TableRow>
                   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useListProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, useImportProducts, Product } from "@workspace/api-client-react";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Plus, Search, FileUp, Pencil, Trash2, Loader2, ChevronRight } from "lucide-react";
+import { Plus, Search, FileUp, FileDown, Pencil, Trash2, Loader2, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -29,6 +30,7 @@ export default function Products() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { token } = useAuth();
   const { data: products, isLoading } = useListProducts({ search });
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
@@ -147,6 +149,12 @@ export default function Products() {
               </Button>
             </label>
           </div>
+          <Button variant="outline" asChild>
+            <a href={`/api/products/export?token=${token}`} target="_blank" rel="noopener noreferrer">
+              <FileDown className="w-4 h-4 mr-2" />
+              Export BOMs
+            </a>
+          </Button>
           <Button onClick={onOpenCreate}>
             <Plus className="w-4 h-4 mr-2" />
             New Product

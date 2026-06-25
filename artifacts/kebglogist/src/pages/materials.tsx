@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useListMaterials, useCreateMaterial, useUpdateMaterial, useDeleteMaterial, useImportMaterials, Material } from "@workspace/api-client-react";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Plus, Search, FileUp, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Plus, Search, FileUp, FileDown, Pencil, Trash2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -29,6 +30,7 @@ export default function Materials() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { token } = useAuth();
   const { data: materials, isLoading } = useListMaterials({ search });
   const createMutation = useCreateMaterial();
   const updateMutation = useUpdateMaterial();
@@ -150,6 +152,12 @@ export default function Materials() {
               </Button>
             </label>
           </div>
+          <Button variant="outline" asChild>
+            <a href={`/api/materials/export?token=${token}`} target="_blank" rel="noopener noreferrer">
+              <FileDown className="w-4 h-4 mr-2" />
+              Export Excel
+            </a>
+          </Button>
           <Button onClick={onOpenCreate}>
             <Plus className="w-4 h-4 mr-2" />
             New Material

@@ -83,6 +83,43 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
   res.json({ imported, skipped, errors, message: `Imported ${imported} BOM entries` });
 });
 
+router.get("/products/export", requireAuth, async (req, res): Promise<void> => {
+  const products = await db.select().from(productsTable).orderBy(productsTable.code);
+
+  const data: Record<string, unknown>[] = [];
+  for (const prod of products) {
+    const bom = await db
+      .select({
+        quantity: bomEntriesTable.quantity,
+        partNumber: materialsTable.partNumber,
+        materialDescription: materialsTable.description,
+        unit: materialsTable.unit,
+      })
+      .from(bomEntriesTable)
+      .innerJoin(materialsTable, eq(materialsTable.id, bomEntriesTable.materialId))
+      .where(eq(bomEntriesTable.productId, prod.id))
+      .orderBy(materialsTable.partNumber);
+
+    if (bom.length === 0) {
+      data.push({ "Product Code": prod.code, "Product Name": prod.name, "Part Number": "", "Description": "", "Quantity": "", "Unit": "" });
+    } else {
+      for (const entry of bom) {
+        data.push({ "Product Code": prod.code, "Product Name": prod.name, "Part Number": entry.partNumber, "Description": entry.materialDescription, "Quantity": parseFloat(entry.quantity), "Unit": entry.unit ?? "" });
+      }
+    }
+  }
+
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.json_to_sheet(data);
+  sheet["!cols"] = [{ wch: 16 }, { wch: 30 }, { wch: 20 }, { wch: 40 }, { wch: 12 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(workbook, sheet, "Products BOM");
+
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="products-bom.xlsx"`);
+  res.send(buffer);
+});
+
 router.get("/products/:id", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }

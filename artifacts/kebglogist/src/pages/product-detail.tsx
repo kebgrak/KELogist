@@ -1,14 +1,14 @@
-import { useGetProduct, useListBomEntries, useAddBomEntry, useDeleteBomEntry } from "@workspace/api-client-react";
+import { useGetProduct, useListBomEntries, useAddBomEntry, useDeleteBomEntry, useListMaterials } from "@workspace/api-client-react";
 import { useParams } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Loader2, ArrowLeft, Plus, Trash2, Search, X } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -19,8 +19,11 @@ export default function ProductDetail() {
   const queryClient = useQueryClient();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [materialId, setMaterialId] = useState("");
+  const [materialSearch, setMaterialSearch] = useState("");
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
+  const [selectedMaterialLabel, setSelectedMaterialLabel] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const [showDropdown, setShowDropdown] = useState(false);
 
   const { data: product, isLoading: isProductLoading } = useGetProduct(
     productId || "",
@@ -32,23 +35,47 @@ export default function ProductDetail() {
     { query: { enabled: !!productId } }
   );
 
+  const { data: allMaterials } = useListMaterials({});
+
+  const filteredMaterials = useMemo(() => {
+    if (!allMaterials || !materialSearch) return allMaterials?.slice(0, 20) || [];
+    const q = materialSearch.toLowerCase();
+    return allMaterials.filter(
+      m => m.partNumber.toLowerCase().includes(q) || m.description.toLowerCase().includes(q)
+    ).slice(0, 20);
+  }, [allMaterials, materialSearch]);
+
   const addMutation = useAddBomEntry();
   const deleteMutation = useDeleteBomEntry();
 
+  const handleSelectMaterial = (id: string, label: string) => {
+    setSelectedMaterialId(id);
+    setSelectedMaterialLabel(label);
+    setMaterialSearch(label);
+    setShowDropdown(false);
+  };
+
+  const handleOpenAdd = () => {
+    setSelectedMaterialId(null);
+    setSelectedMaterialLabel("");
+    setMaterialSearch("");
+    setQuantity("1");
+    setShowDropdown(false);
+    setIsAddOpen(true);
+  };
+
   const handleAdd = () => {
-    if (!materialId || !quantity) return;
+    if (!selectedMaterialId || !quantity) return;
     addMutation.mutate(
-      { id: productId || "", data: { materialId, quantity: Number(quantity) } },
+      { id: productId || "", data: { materialId: selectedMaterialId, quantity: Number(quantity) } },
       {
         onSuccess: () => {
           toast({ title: "BOM Entry added" });
           setIsAddOpen(false);
-          setMaterialId("");
-          setQuantity("1");
           queryClient.invalidateQueries({ queryKey: [`/api/products/${productId}/bom`] });
         },
         onError: () => {
-          toast({ title: "Failed to add. Check material ID", variant: "destructive" });
+          toast({ title: "Failed to add BOM entry", variant: "destructive" });
         }
       }
     );
@@ -98,7 +125,7 @@ export default function ProductDetail() {
             <CardTitle>Bill of Materials (BOM)</CardTitle>
             <CardDescription>Materials required to build this product</CardDescription>
           </div>
-          <Button onClick={() => setIsAddOpen(true)}>
+          <Button onClick={handleOpenAdd}>
             <Plus className="w-4 h-4 mr-2" />
             Add Material
           </Button>
@@ -156,17 +183,61 @@ export default function ProductDetail() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Material ID</Label>
-              <Input value={materialId} onChange={(e) => setMaterialId(e.target.value)} placeholder="UUID of Material" />
-              <p className="text-xs text-muted-foreground">For a real app this should be an autocomplete combobox</p>
+              <Label>Material</Label>
+              <div className="relative">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    className="pl-8 pr-8"
+                    placeholder="Search by part number or description..."
+                    value={materialSearch}
+                    onChange={(e) => {
+                      setMaterialSearch(e.target.value);
+                      setSelectedMaterialId(null);
+                      setShowDropdown(true);
+                    }}
+                    onFocus={() => setShowDropdown(true)}
+                    onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                  />
+                  {materialSearch && (
+                    <button
+                      className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                      onClick={() => { setMaterialSearch(""); setSelectedMaterialId(null); setShowDropdown(true); }}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                {showDropdown && filteredMaterials.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                    {filteredMaterials.map((mat) => (
+                      <button
+                        key={mat.id}
+                        className="w-full px-3 py-2 text-left hover:bg-muted transition-colors flex items-center gap-2"
+                        onClick={() => handleSelectMaterial(mat.id, `${mat.partNumber} — ${mat.description}`)}
+                      >
+                        <span className="font-mono text-sm text-muted-foreground w-28 shrink-0">{mat.partNumber}</span>
+                        <span className="text-sm truncate">{mat.description}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {selectedMaterialId && (
+                <p className="text-xs text-green-600 font-medium">✓ Selected: {selectedMaterialLabel}</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Quantity</Label>
+              <Label>Quantity per unit</Label>
               <Input type="number" min="0.01" step="0.01" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleAdd} disabled={addMutation.isPending}>Add</Button>
+            <Button variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
+            <Button onClick={handleAdd} disabled={!selectedMaterialId || addMutation.isPending}>
+              {addMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Add
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

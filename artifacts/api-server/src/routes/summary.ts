@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable, productsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import * as XLSX from "xlsx";
 
@@ -10,26 +10,36 @@ async function computeSummary(weekId: number) {
   const [week] = await db.select().from(weeksTable).where(eq(weeksTable.id, weekId));
   if (!week) return null;
 
-  const orders = await db
+  const urgentOrders = await db
     .select({ productId: ordersTable.productId, quantity: ordersTable.quantity })
     .from(ordersTable)
-    .where(eq(ordersTable.weekId, weekId));
+    .where(and(eq(ordersTable.weekId, weekId), eq(ordersTable.type, "urgent")));
 
-  const requiredMap = new Map<number, number>();
+  const futureOrders = await db
+    .select({ productId: ordersTable.productId, quantity: ordersTable.quantity })
+    .from(ordersTable)
+    .where(and(eq(ordersTable.weekId, weekId), eq(ordersTable.type, "future")));
 
-  for (const order of orders) {
-    const qty = parseFloat(order.quantity);
-    const bom = await db
-      .select({ materialId: bomEntriesTable.materialId, quantity: bomEntriesTable.quantity })
-      .from(bomEntriesTable)
-      .where(eq(bomEntriesTable.productId, order.productId));
+  const urgentMap = new Map<number, number>();
+  const futureMap = new Map<number, number>();
 
-    for (const entry of bom) {
-      const materialId = entry.materialId;
-      const needed = parseFloat(entry.quantity) * qty;
-      requiredMap.set(materialId, (requiredMap.get(materialId) ?? 0) + needed);
+  async function accumulateRequirements(orders: { productId: number; quantity: string }[], map: Map<number, number>) {
+    for (const order of orders) {
+      const qty = parseFloat(order.quantity);
+      const bom = await db
+        .select({ materialId: bomEntriesTable.materialId, quantity: bomEntriesTable.quantity })
+        .from(bomEntriesTable)
+        .where(eq(bomEntriesTable.productId, order.productId));
+
+      for (const entry of bom) {
+        const needed = parseFloat(entry.quantity) * qty;
+        map.set(entry.materialId, (map.get(entry.materialId) ?? 0) + needed);
+      }
     }
   }
+
+  await accumulateRequirements(urgentOrders, urgentMap);
+  await accumulateRequirements(futureOrders, futureMap);
 
   const inventory = await db
     .select({ materialId: inventoryItemsTable.materialId, quantity: inventoryItemsTable.quantity })
@@ -41,44 +51,42 @@ async function computeSummary(weekId: number) {
     stockMap.set(item.materialId, parseFloat(item.quantity));
   }
 
-  const allMaterialIds = new Set([...requiredMap.keys(), ...stockMap.keys()]);
+  const allMaterialIds = new Set([...urgentMap.keys(), ...futureMap.keys(), ...stockMap.keys()]);
 
   const rows = [];
   for (const materialId of allMaterialIds) {
     const [mat] = await db.select().from(materialsTable).where(eq(materialsTable.id, materialId));
     if (!mat) continue;
 
-    const required = requiredMap.get(materialId) ?? 0;
-    const inStock = stockMap.get(materialId) ?? 0;
-    const difference = inStock - required;
+    const requiredUrgent = Math.round((urgentMap.get(materialId) ?? 0) * 10000) / 10000;
+    const requiredFuture = Math.round((futureMap.get(materialId) ?? 0) * 10000) / 10000;
+    const inStock = Math.round((stockMap.get(materialId) ?? 0) * 10000) / 10000;
+    const availableAfterUrgent = Math.round((inStock - requiredUrgent) * 10000) / 10000;
+    const shortage = Math.round((availableAfterUrgent - requiredFuture) * 10000) / 10000;
 
     rows.push({
       materialId: String(materialId),
       partNumber: mat.partNumber,
       description: mat.description,
       unit: mat.unit ?? null,
-      required: Math.round(required * 10000) / 10000,
-      inStock: Math.round(inStock * 10000) / 10000,
-      difference: Math.round(difference * 10000) / 10000,
+      requiredUrgent,
+      requiredFuture,
+      inStock,
+      availableAfterUrgent,
+      shortage,
     });
   }
 
   rows.sort((a, b) => a.partNumber.localeCompare(b.partNumber));
 
-  const totalRequired = rows.reduce((s, r) => s + r.required, 0);
-  const totalInStock = rows.reduce((s, r) => s + r.inStock, 0);
-  const totalDifference = rows.reduce((s, r) => s + r.difference, 0);
-
-  return {
-    weekId: String(weekId),
-    weekLabel: week.label,
-    rows,
-    totals: {
-      totalRequired: Math.round(totalRequired * 10000) / 10000,
-      totalInStock: Math.round(totalInStock * 10000) / 10000,
-      totalDifference: Math.round(totalDifference * 10000) / 10000,
-    },
+  const totals = {
+    totalRequiredUrgent: Math.round(rows.reduce((s, r) => s + r.requiredUrgent, 0) * 10000) / 10000,
+    totalRequiredFuture: Math.round(rows.reduce((s, r) => s + r.requiredFuture, 0) * 10000) / 10000,
+    totalInStock: Math.round(rows.reduce((s, r) => s + r.inStock, 0) * 10000) / 10000,
+    totalShortage: Math.round(rows.filter(r => r.shortage < 0).reduce((s, r) => s + r.shortage, 0) * 10000) / 10000,
   };
+
+  return { weekId: String(weekId), weekLabel: week.label, rows, totals };
 }
 
 router.get("/summary/:weekId", requireAuth, async (req, res): Promise<void> => {
@@ -102,30 +110,30 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Part Number": r.partNumber,
     "Description": r.description,
     "Unit": r.unit ?? "",
-    "Required": r.required,
+    "Required Urgent": r.requiredUrgent,
+    "Required Future": r.requiredFuture,
     "In Stock": r.inStock,
-    "Difference": r.difference,
+    "Available after Urgent": r.availableAfterUrgent,
+    "Shortage": r.shortage,
   }));
 
   data.push({
     "Part Number": "TOTAL",
     "Description": "",
     "Unit": "",
-    "Required": summary.totals.totalRequired,
+    "Required Urgent": summary.totals.totalRequiredUrgent,
+    "Required Future": summary.totals.totalRequiredFuture,
     "In Stock": summary.totals.totalInStock,
-    "Difference": summary.totals.totalDifference,
+    "Available after Urgent": 0,
+    "Shortage": summary.totals.totalShortage,
   });
 
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.json_to_sheet(data);
-
-  const colWidths = [{ wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 15 }];
-  sheet["!cols"] = colWidths;
-
+  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 22 }, { wch: 12 }];
   XLSX.utils.book_append_sheet(workbook, sheet, `Summary ${summary.weekLabel}`);
 
   const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
-
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="summary-${summary.weekLabel}.xlsx"`);
   res.send(buffer);

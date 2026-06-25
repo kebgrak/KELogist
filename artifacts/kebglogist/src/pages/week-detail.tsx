@@ -1,24 +1,32 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useParams, Link } from "wouter";
 import { 
   useGetWeek, 
   useListOrders, 
   useImportInventory, 
-  useImportOrders,
+  useImportInventoryAdditions,
   useCreateOrder,
-  useDeleteOrder
+  useDeleteOrder,
+  useListProducts,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileUp, Loader2, ListOrdered, CheckCircle2, AlertCircle, Plus, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, FileUp, Loader2, ListOrdered, CheckCircle2, AlertCircle, Trash2, Search, X, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type OrderType = "urgent" | "future";
+
+interface PendingOrder {
+  productId: string;
+  productCode: string;
+  productName: string;
+  quantity: number;
+  type: OrderType;
+}
 
 export default function WeekDetail() {
   const params = useParams();
@@ -26,10 +34,13 @@ export default function WeekDetail() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [isAddOrderOpen, setIsAddOrderOpen] = useState(false);
-  const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [orderType, setOrderType] = useState<"urgent" | "future">("urgent");
+  const [productSearch, setProductSearch] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<{ id: string; code: string; name: string } | null>(null);
+  const [showProductDropdown, setShowProductDropdown] = useState(false);
+  const [manualQty, setManualQty] = useState("1");
+  const [manualType, setManualType] = useState<OrderType>("urgent");
+  const [pendingOrders, setPendingOrders] = useState<PendingOrder[]>([]);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const { data: week, isLoading: isWeekLoading } = useGetWeek(
     weekId || "",
@@ -41,8 +52,19 @@ export default function WeekDetail() {
     { query: { enabled: !!weekId } }
   );
 
+  const { data: products } = useListProducts({});
+
+  const filteredProducts = useMemo(() => {
+    if (!products) return [];
+    if (!productSearch) return products.slice(0, 20);
+    const q = productSearch.toLowerCase();
+    return products.filter(
+      p => p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+    ).slice(0, 20);
+  }, [products, productSearch]);
+
   const importInvMutation = useImportInventory();
-  const importOrdersMutation = useImportOrders();
+  const importFile1BMutation = useImportInventoryAdditions();
   const createOrderMutation = useCreateOrder();
   const deleteOrderMutation = useDeleteOrder();
 
@@ -54,7 +76,7 @@ export default function WeekDetail() {
       { data: { file, weekId } },
       {
         onSuccess: (res) => {
-          toast({ title: "Inventory imported", description: `Imported ${res.imported} items` });
+          toast({ title: "Inventory imported (File 5)", description: `Imported ${res.imported} items` });
           queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
         },
         onError: () => {
@@ -65,17 +87,16 @@ export default function WeekDetail() {
     e.target.value = '';
   };
 
-  const handleOrdersUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile1BUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !weekId) return;
 
-    importOrdersMutation.mutate(
+    importFile1BMutation.mutate(
       { data: { file, weekId } },
       {
         onSuccess: (res) => {
-          toast({ title: "Orders imported", description: `Imported ${res.imported} orders` });
+          toast({ title: "File 1B imported", description: `Added ${res.imported} material quantities to inventory` });
           queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
-          queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
         },
         onError: () => {
           toast({ title: "Import failed", variant: "destructive" });
@@ -85,27 +106,55 @@ export default function WeekDetail() {
     e.target.value = '';
   };
 
-  const handleAddOrder = () => {
-    if (!productId || !quantity || !weekId) return;
-    createOrderMutation.mutate(
-      { data: { weekId, productId, quantity: Number(quantity), type: orderType } },
-      {
-        onSuccess: () => {
-          toast({ title: "Order added" });
-          setIsAddOrderOpen(false);
-          setProductId("");
-          setQuantity("1");
-          queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
-        },
-        onError: () => {
-          toast({ title: "Failed to add order. Check Product ID", variant: "destructive" });
-        }
+  const handleSelectProduct = (id: string, code: string, name: string) => {
+    setSelectedProduct({ id, code, name });
+    setProductSearch(`${code} — ${name}`);
+    setShowProductDropdown(false);
+  };
+
+  const handleAddToPending = () => {
+    if (!selectedProduct || !manualQty || Number(manualQty) <= 0) return;
+    setPendingOrders(prev => [...prev, {
+      productId: selectedProduct.id,
+      productCode: selectedProduct.code,
+      productName: selectedProduct.name,
+      quantity: Number(manualQty),
+      type: manualType,
+    }]);
+    setSelectedProduct(null);
+    setProductSearch("");
+    setManualQty("1");
+    setManualType("urgent");
+  };
+
+  const handleRemovePending = (idx: number) => {
+    setPendingOrders(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleConfirm = async () => {
+    if (!weekId || pendingOrders.length === 0) return;
+    setIsConfirming(true);
+    try {
+      for (const order of pendingOrders) {
+        await new Promise<void>((resolve, reject) => {
+          createOrderMutation.mutate(
+            { data: { weekId, productId: order.productId, quantity: order.quantity, type: order.type } },
+            { onSuccess: () => resolve(), onError: (e) => reject(e) }
+          );
+        });
       }
-    );
+      toast({ title: "Orders confirmed", description: `${pendingOrders.length} order(s) saved` });
+      setPendingOrders([]);
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+    } catch {
+      toast({ title: "Some orders failed to save", variant: "destructive" });
+    } finally {
+      setIsConfirming(false);
+    }
   };
 
   const handleDeleteOrder = (orderId: string) => {
-    if(confirm("Delete this order?")) {
+    if (confirm("Delete this order?")) {
       deleteOrderMutation.mutate(
         { id: orderId },
         {
@@ -128,9 +177,7 @@ export default function WeekDetail() {
 
   if (!week) return <div className="p-8">Week not found.</div>;
 
-  const urgentOrders = orders?.filter(o => o.type === "urgent") || [];
-  const futureOrders = orders?.filter(o => o.type === "future") || [];
-  const importedOrders = orders?.filter(o => o.type === "imported") || [];
+  const savedOrders = orders?.filter(o => o.type === "urgent" || o.type === "future") || [];
 
   return (
     <div className="p-8 space-y-6">
@@ -162,96 +209,194 @@ export default function WeekDetail() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className={week.inventoryImported ? "border-green-200 bg-green-50/10" : ""}>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                1. Import Inventory
-                {week.inventoryImported ? (
-                  <CheckCircle2 className="w-5 h-5 text-green-500" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-orange-500" />
-                )}
-              </CardTitle>
-            </div>
-            <CardDescription>Upload File 5 containing current stock levels</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              1. Import Inventory — File 5
+              {week.inventoryImported ? (
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-orange-500" />
+              )}
+            </CardTitle>
+            <CardDescription>Upload File 5 containing current warehouse stock levels</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="relative">
-              <input
-                type="file"
-                id="file-upload-inv"
-                className="hidden"
-                accept=".xlsx,.xls"
-                onChange={handleInventoryUpload}
-              />
-              <label htmlFor="file-upload-inv">
-                <Button variant={week.inventoryImported ? "outline" : "default"} className="w-full" asChild disabled={importInvMutation.isPending}>
-                  <span>
-                    {importInvMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
-                    {week.inventoryImported ? "Re-import Inventory" : "Import Inventory File"}
-                  </span>
-                </Button>
-              </label>
-            </div>
+            <input type="file" id="file-upload-inv" className="hidden" accept=".xlsx,.xls" onChange={handleInventoryUpload} />
+            <label htmlFor="file-upload-inv">
+              <Button variant={week.inventoryImported ? "outline" : "default"} className="w-full" asChild disabled={importInvMutation.isPending}>
+                <span>
+                  {importInvMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
+                  {week.inventoryImported ? "Re-import File 5" : "Import File 5"}
+                </span>
+              </Button>
+            </label>
           </CardContent>
         </Card>
 
         <Card className={week.ordersImported ? "border-green-200 bg-green-50/10" : ""}>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                2. Import Orders
-                {week.ordersImported ? (
-                  <CheckCircle2 className="w-5 h-5 text-green-500" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-orange-500" />
-                )}
-              </CardTitle>
-            </div>
-            <CardDescription>Upload File 1B containing weekly requirements</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              2. Import Materials — File 1B
+              {week.ordersImported ? (
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-orange-500" />
+              )}
+            </CardTitle>
+            <CardDescription>Upload File 1B — materials to receive this week (added to existing stock)</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="relative">
-              <input
-                type="file"
-                id="file-upload-ord"
-                className="hidden"
-                accept=".xlsx,.xls"
-                onChange={handleOrdersUpload}
-              />
-              <label htmlFor="file-upload-ord">
-                <Button variant={week.ordersImported ? "outline" : "default"} className="w-full" asChild disabled={importOrdersMutation.isPending}>
-                  <span>
-                    {importOrdersMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
-                    {week.ordersImported ? "Re-import Orders" : "Import Orders File"}
-                  </span>
-                </Button>
-              </label>
-            </div>
+            <input type="file" id="file-upload-1b" className="hidden" accept=".xlsx,.xls" onChange={handleFile1BUpload} />
+            <label htmlFor="file-upload-1b">
+              <Button variant={week.ordersImported ? "outline" : "default"} className="w-full" asChild disabled={importFile1BMutation.isPending}>
+                <span>
+                  {importFile1BMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
+                  {week.ordersImported ? "Re-import File 1B" : "Import File 1B"}
+                </span>
+              </Button>
+            </label>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Manual Orders</CardTitle>
-            <CardDescription>Add urgent or future product requirements</CardDescription>
+        <CardHeader>
+          <CardTitle>3. Enter Production Orders</CardTitle>
+          <CardDescription>Select products and enter urgent or future order quantities</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3 items-end">
+            <div className="flex-1 space-y-1 relative">
+              <label className="text-sm font-medium">Product</label>
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  className="pl-8 pr-8"
+                  placeholder="Search product by code or name..."
+                  value={productSearch}
+                  onChange={(e) => {
+                    setProductSearch(e.target.value);
+                    setSelectedProduct(null);
+                    setShowProductDropdown(true);
+                  }}
+                  onFocus={() => setShowProductDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowProductDropdown(false), 150)}
+                />
+                {productSearch && (
+                  <button className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground" onClick={() => { setProductSearch(""); setSelectedProduct(null); }}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+                {showProductDropdown && filteredProducts.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                    {filteredProducts.map((p) => (
+                      <button
+                        key={p.id}
+                        className="w-full px-3 py-2 text-left hover:bg-muted transition-colors flex items-center gap-3"
+                        onClick={() => handleSelectProduct(p.id, p.code, p.name)}
+                      >
+                        <span className="font-mono text-sm text-muted-foreground w-24 shrink-0">{p.code}</span>
+                        <span className="text-sm truncate">{p.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {selectedProduct && (
+                <p className="text-xs text-green-600 font-medium">✓ {selectedProduct.code} — {selectedProduct.name}</p>
+              )}
+            </div>
+
+            <div className="w-28 space-y-1">
+              <label className="text-sm font-medium">Quantity</label>
+              <Input type="number" min="1" step="1" value={manualQty} onChange={(e) => setManualQty(e.target.value)} />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Type</label>
+              <div className="flex gap-1 border rounded-md overflow-hidden">
+                <button
+                  className={`px-3 py-2 text-sm font-medium transition-colors ${manualType === "urgent" ? "bg-destructive text-destructive-foreground" : "hover:bg-muted"}`}
+                  onClick={() => setManualType("urgent")}
+                >
+                  Urgent
+                </button>
+                <button
+                  className={`px-3 py-2 text-sm font-medium transition-colors ${manualType === "future" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                  onClick={() => setManualType("future")}
+                >
+                  Future
+                </button>
+              </div>
+            </div>
+
+            <Button
+              onClick={handleAddToPending}
+              disabled={!selectedProduct || !manualQty || Number(manualQty) <= 0}
+              variant="secondary"
+            >
+              Add to List
+            </Button>
           </div>
-          <Button onClick={() => setIsAddOrderOpen(true)} variant="secondary">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Manual Order
-          </Button>
+
+          {pendingOrders.length > 0 && (
+            <div className="rounded-md border bg-muted/30">
+              <div className="px-4 py-2 border-b text-sm font-semibold text-muted-foreground">
+                Pending orders ({pendingOrders.length}) — not yet saved
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Product Code</TableHead>
+                    <TableHead>Product Name</TableHead>
+                    <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead className="w-[50px]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pendingOrders.map((o, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell>
+                        <Badge variant={o.type === "urgent" ? "destructive" : "default"}>{o.type}</Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-sm">{o.productCode}</TableCell>
+                      <TableCell>{o.productName}</TableCell>
+                      <TableCell className="text-right font-medium">{o.quantity}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemovePending(idx)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <div className="px-4 py-3 border-t flex justify-end">
+                <Button onClick={handleConfirm} disabled={isConfirming} className="font-semibold">
+                  {isConfirming && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Confirm — Save All Orders
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Saved Orders</CardTitle>
+          <CardDescription>Confirmed urgent and future orders for this week</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="w-[120px]">Type</TableHead>
-                  <TableHead className="w-[150px]">Product Code</TableHead>
+                  <TableHead className="w-[100px]">Type</TableHead>
+                  <TableHead className="w-[140px]">Product Code</TableHead>
                   <TableHead>Product Name</TableHead>
                   <TableHead className="w-[100px] text-right">Quantity</TableHead>
-                  <TableHead className="w-[80px] text-right">Actions</TableHead>
+                  <TableHead className="w-[60px] text-right">Del</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -261,19 +406,17 @@ export default function WeekDetail() {
                       <Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" />
                     </TableCell>
                   </TableRow>
-                ) : [...urgentOrders, ...futureOrders].length === 0 ? (
+                ) : savedOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                      No manual orders added.
+                    <TableCell colSpan={5} className="h-20 text-center text-muted-foreground text-sm">
+                      No orders saved yet. Add products above and click Confirm.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  [...urgentOrders, ...futureOrders].map((order) => (
-                    <TableRow key={order.id} className="group transition-colors">
+                  savedOrders.map((order) => (
+                    <TableRow key={order.id} className="group">
                       <TableCell>
-                        <Badge variant={order.type === "urgent" ? "destructive" : "secondary"}>
-                          {order.type}
-                        </Badge>
+                        <Badge variant={order.type === "urgent" ? "destructive" : "default"}>{order.type}</Badge>
                       </TableCell>
                       <TableCell className="font-mono text-sm">{order.productCode}</TableCell>
                       <TableCell>{order.productName}</TableCell>
@@ -289,45 +432,8 @@ export default function WeekDetail() {
               </TableBody>
             </Table>
           </div>
-          <div className="mt-4 text-sm text-muted-foreground flex justify-between">
-            <span>Imported orders from file: <strong>{importedOrders.length}</strong></span>
-            <span>Total manual orders: <strong>{[...urgentOrders, ...futureOrders].length}</strong></span>
-          </div>
         </CardContent>
       </Card>
-
-      <Dialog open={isAddOrderOpen} onOpenChange={setIsAddOrderOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add Manual Order</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Type</Label>
-              <Select value={orderType} onValueChange={(v: "urgent"|"future") => setOrderType(v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                  <SelectItem value="future">Future</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Product ID</Label>
-              <Input value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="UUID of Product" />
-            </div>
-            <div className="space-y-2">
-              <Label>Quantity</Label>
-              <Input type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={handleAddOrder} disabled={createOrderMutation.isPending}>Add Order</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -589,6 +589,83 @@ export const useImportMaterials = <TError = ErrorType<unknown>,
       return useMutation(getImportMaterialsMutationOptions(options));
     }
 
+export const getExportMaterialsUrl = () => {
+
+
+
+
+  return `/api/materials/export`
+}
+
+/**
+ * @summary Export materials as Excel file
+ */
+export const exportMaterials = async ( options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportMaterialsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportMaterialsQueryKey = () => {
+    return [
+    `/api/materials/export`
+    ] as const;
+    }
+
+
+export const getExportMaterialsQueryOptions = <TData = Awaited<ReturnType<typeof exportMaterials>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportMaterials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportMaterialsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMaterials>>> = ({ signal }) => exportMaterials({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMaterials>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportMaterialsQueryResult = NonNullable<Awaited<ReturnType<typeof exportMaterials>>>
+export type ExportMaterialsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Export materials as Excel file
+ */
+
+export function useExportMaterials<TData = Awaited<ReturnType<typeof exportMaterials>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportMaterials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportMaterialsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getGetMaterialUrl = (id: string,) => {
 
 
@@ -1037,6 +1114,83 @@ export const useImportProducts = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getImportProductsMutationOptions(options));
     }
+
+export const getExportProductsUrl = () => {
+
+
+
+
+  return `/api/products/export`
+}
+
+/**
+ * @summary Export all product BOMs as Excel file
+ */
+export const exportProducts = async ( options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportProductsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportProductsQueryKey = () => {
+    return [
+    `/api/products/export`
+    ] as const;
+    }
+
+
+export const getExportProductsQueryOptions = <TData = Awaited<ReturnType<typeof exportProducts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportProductsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportProducts>>> = ({ signal }) => exportProducts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportProducts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportProductsQueryResult = NonNullable<Awaited<ReturnType<typeof exportProducts>>>
+export type ExportProductsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Export all product BOMs as Excel file
+ */
+
+export function useExportProducts<TData = Awaited<ReturnType<typeof exportProducts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportProductsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetProductUrl = (id: string,) => {
 
@@ -2087,6 +2241,84 @@ export const useImportInventory = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getImportInventoryMutationOptions(options));
+    }
+
+export const getImportInventoryAdditionsUrl = () => {
+
+
+
+
+  return `/api/inventory/import-additions`
+}
+
+/**
+ * @summary Import additional materials from File 1B (adds quantities to existing inventory)
+ */
+export const importInventoryAdditions = async (fileUploadWithWeek: FileUploadWithWeek, options?: RequestInit): Promise<ImportResult> => {
+    const formData = new FormData();
+if(fileUploadWithWeek.file !== undefined) {
+ formData.append(`file`, fileUploadWithWeek.file);
+ }
+if(fileUploadWithWeek.weekId !== undefined) {
+ formData.append(`weekId`, fileUploadWithWeek.weekId);
+ }
+
+  return customFetch<ImportResult>(getImportInventoryAdditionsUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body:
+      formData,
+  }
+);}
+
+
+
+
+export const getImportInventoryAdditionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importInventoryAdditions>>, TError,{data: BodyType<FileUploadWithWeek>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importInventoryAdditions>>, TError,{data: BodyType<FileUploadWithWeek>}, TContext> => {
+
+const mutationKey = ['importInventoryAdditions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importInventoryAdditions>>, {data: BodyType<FileUploadWithWeek>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importInventoryAdditions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportInventoryAdditionsMutationResult = NonNullable<Awaited<ReturnType<typeof importInventoryAdditions>>>
+    export type ImportInventoryAdditionsMutationBody = BodyType<FileUploadWithWeek>
+    export type ImportInventoryAdditionsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import additional materials from File 1B (adds quantities to existing inventory)
+ */
+export const useImportInventoryAdditions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importInventoryAdditions>>, TError,{data: BodyType<FileUploadWithWeek>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importInventoryAdditions>>,
+        TError,
+        {data: BodyType<FileUploadWithWeek>},
+        TContext
+      > => {
+      return useMutation(getImportInventoryAdditionsMutationOptions(options));
     }
 
 export const getListWeeksUrl = () => {

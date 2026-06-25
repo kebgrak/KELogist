@@ -445,6 +445,22 @@ export const ImportInventoryResponse = zod.object({
 
 
 /**
+ * @summary Import additional materials from File 1B (adds quantities to existing inventory)
+ */
+export const ImportInventoryAdditionsBody = zod.object({
+  "file": zod.instanceof(File).optional(),
+  "weekId": zod.string().optional()
+})
+
+export const ImportInventoryAdditionsResponse = zod.object({
+  "imported": zod.number(),
+  "skipped": zod.number(),
+  "errors": zod.array(zod.string()),
+  "message": zod.string().nullish()
+})
+
+
+/**
  * @summary List all weekly processing sessions
  */
 export const ListWeeksResponseItem = zod.object({
@@ -515,14 +531,17 @@ export const GetMaterialSummaryResponse = zod.object({
   "partNumber": zod.string(),
   "description": zod.string(),
   "unit": zod.string().nullish(),
-  "required": zod.number(),
+  "requiredUrgent": zod.number(),
+  "requiredFuture": zod.number(),
   "inStock": zod.number(),
-  "difference": zod.number()
+  "availableAfterUrgent": zod.number(),
+  "shortage": zod.number()
 })),
   "totals": zod.object({
-  "totalRequired": zod.number(),
+  "totalRequiredUrgent": zod.number(),
+  "totalRequiredFuture": zod.number(),
   "totalInStock": zod.number(),
-  "totalDifference": zod.number()
+  "totalShortage": zod.number()
 })
 })
 

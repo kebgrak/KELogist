@@ -82,6 +82,27 @@ router.post("/materials/import", requireAuth, upload.single("file"), async (req,
   res.json({ imported, skipped, errors, message: `Imported ${imported} materials` });
 });
 
+router.get("/materials/export", requireAuth, async (req, res): Promise<void> => {
+  const rows = await db.select().from(materialsTable).orderBy(materialsTable.partNumber);
+
+  const data = rows.map((m) => ({
+    "Part Number": m.partNumber,
+    "Description": m.description,
+    "Unit": m.unit ?? "",
+    "Notes": m.notes ?? "",
+  }));
+
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.json_to_sheet(data);
+  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 30 }];
+  XLSX.utils.book_append_sheet(workbook, sheet, "Materials");
+
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="materials.xlsx"`);
+  res.send(buffer);
+});
+
 router.get("/materials/:id", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }

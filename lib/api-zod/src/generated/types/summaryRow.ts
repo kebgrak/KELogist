@@ -12,7 +12,9 @@ export interface SummaryRow {
   description: string;
   /** @nullable */
   unit?: string | null;
-  required: number;
+  requiredUrgent: number;
+  requiredFuture: number;
   inStock: number;
-  difference: number;
+  availableAfterUrgent: number;
+  shortage: number;
 }

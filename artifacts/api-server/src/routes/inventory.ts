@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, inventoryItemsTable, materialsTable, weeksTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import * as XLSX from "xlsx";
@@ -72,6 +72,57 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
 
   await db.update(weeksTable).set({ inventoryImported: true }).where(eq(weeksTable.id, parseInt(weekId, 10)));
   res.json({ imported, skipped, errors, message: `Imported ${imported} inventory items` });
+});
+
+router.post("/inventory/import-additions", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+  if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
+  const { weekId } = req.body as { weekId?: string };
+  if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
+
+  const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+
+  let imported = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  const wId = parseInt(weekId, 10);
+
+  for (const row of rows) {
+    const partNumber = String(row["Part Number"] ?? row["partNumber"] ?? row["Материал"] ?? row["PartNumber"] ?? "").trim();
+    const qtyRaw = row["Quantity"] ?? row["Наличност"] ?? row["quantity"] ?? row["Stock"] ?? row["Количество"] ?? 0;
+    const quantity = parseFloat(String(qtyRaw));
+
+    if (!partNumber || isNaN(quantity)) { skipped++; continue; }
+
+    try {
+      const [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
+      if (!mat) { errors.push(`Material not found: ${partNumber}`); skipped++; continue; }
+
+      const [existing] = await db
+        .select()
+        .from(inventoryItemsTable)
+        .where(and(eq(inventoryItemsTable.weekId, wId), eq(inventoryItemsTable.materialId, mat.id)));
+
+      if (existing) {
+        const newQty = parseFloat(existing.quantity) + quantity;
+        await db
+          .update(inventoryItemsTable)
+          .set({ quantity: String(newQty) })
+          .where(eq(inventoryItemsTable.id, existing.id));
+      } else {
+        await db.insert(inventoryItemsTable).values({ weekId: wId, materialId: mat.id, quantity: String(quantity) });
+      }
+      imported++;
+    } catch (err) {
+      errors.push(`Error: ${String(err)}`);
+      skipped++;
+    }
+  }
+
+  await db.update(weeksTable).set({ ordersImported: true }).where(eq(weeksTable.id, wId));
+  res.json({ imported, skipped, errors, message: `Added ${imported} inventory items from File 1B` });
 });
 
 export default router;

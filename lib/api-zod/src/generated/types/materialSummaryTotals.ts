@@ -7,7 +7,8 @@
  */
 
 export type MaterialSummaryTotals = {
-  totalRequired: number;
+  totalRequiredUrgent: number;
+  totalRequiredFuture: number;
   totalInStock: number;
-  totalDifference: number;
+  totalShortage: number;
 };
