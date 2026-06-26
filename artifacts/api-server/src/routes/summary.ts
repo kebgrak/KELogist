@@ -63,7 +63,7 @@ async function computeSummary(weekId: number) {
     const inStock = Math.round((stockMap.get(materialId) ?? 0) * 10000) / 10000;
     const urgentOrder = Math.round((inStock - requiredUrgent) * 10000) / 10000;
     const futureOrder = urgentOrder < 0
-      ? Math.round(requiredFuture * 10000) / 10000
+      ? Math.round(-requiredFuture * 10000) / 10000
       : Math.round((urgentOrder - requiredFuture) * 10000) / 10000;
 
     rows.push({
