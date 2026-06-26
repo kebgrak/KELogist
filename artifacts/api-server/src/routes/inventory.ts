@@ -30,6 +30,13 @@ function detectDescription(row: Record<string, unknown>): string {
   return String(v ?? "").trim();
 }
 
+router.post("/inventory/file-preview", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+  if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
+  const rows = await readXlsxBuffer(req.file.buffer);
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  res.json({ headers, rows: rows.slice(0, 5), totalRows: rows.length });
+});
+
 router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
   const { weekId } = req.query as { weekId?: string };
 
@@ -61,7 +68,7 @@ router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
 
 router.post("/inventory/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
-  const { weekId } = req.body as { weekId?: string };
+  const { weekId, partNumberCol, quantityCol } = req.body as { weekId?: string; partNumberCol?: string; quantityCol?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
 
   const rows = await readXlsxBuffer(req.file.buffer);
@@ -76,8 +83,8 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
   await db.delete(inventoryItemsTable).where(eq(inventoryItemsTable.weekId, parseInt(weekId, 10)));
 
   for (const row of rows) {
-    const partNumber = detectPartNumber(row);
-    const quantity = detectQuantity(row);
+    const partNumber = partNumberCol ? String(row[partNumberCol] ?? "").trim() : detectPartNumber(row);
+    const quantity = partNumberCol && quantityCol ? parseFloat(String(row[quantityCol] ?? "0")) : detectQuantity(row);
 
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
@@ -105,7 +112,7 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
 
 router.post("/inventory/import-additions", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
-  const { weekId } = req.body as { weekId?: string };
+  const { weekId, partNumberCol, quantityCol } = req.body as { weekId?: string; partNumberCol?: string; quantityCol?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
 
   const rows = await readXlsxBuffer(req.file.buffer);
@@ -120,8 +127,8 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
   const wId = parseInt(weekId, 10);
 
   for (const row of rows) {
-    const partNumber = detectPartNumber(row);
-    const quantity = detectQuantity(row);
+    const partNumber = partNumberCol ? String(row[partNumberCol] ?? "").trim() : detectPartNumber(row);
+    const quantity = partNumberCol && quantityCol ? parseFloat(String(row[quantityCol] ?? "0")) : detectQuantity(row);
 
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
