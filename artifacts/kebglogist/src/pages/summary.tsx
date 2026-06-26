@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, Link } from "wouter";
 import { useGetMaterialSummary, useGetWeek } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +33,9 @@ export default function Summary() {
   if (!summary || !week) return <div className="p-8">Summary not found.</div>;
 
   const totals = summary.totals;
+  const [shortagesOnly, setShortagesOnly] = useState(false);
   const shortageRowsCount = summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0).length;
+  const visibleRows = shortagesOnly ? summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0) : summary.rows;
 
   return (
     <div className="p-8 space-y-6">
@@ -105,7 +108,17 @@ export default function Summary() {
 
       <Card>
         <CardHeader className="py-4">
-          <CardTitle className="text-lg">Детайлна разбивка</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg">Детайлна разбивка</CardTitle>
+            <Button
+              variant={shortagesOnly ? "destructive" : "outline"}
+              size="sm"
+              onClick={() => setShortagesOnly(v => !v)}
+            >
+              <AlertCircle className="w-4 h-4 mr-1.5" />
+              {shortagesOnly ? `Само недостиг (${shortageRowsCount})` : "Покажи само недостиг"}
+            </Button>
+          </div>
         </CardHeader>
         <div className="rounded-b-md border-t overflow-auto">
           <Table>
@@ -122,14 +135,14 @@ export default function Summary() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {summary.rows.length === 0 ? (
+              {visibleRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                    No materials required for this week's orders.
+                    {shortagesOnly ? "Няма материали с недостиг." : "No materials required for this week's orders."}
                   </TableCell>
                 </TableRow>
               ) : (
-                summary.rows.map((row) => {
+                visibleRows.map((row) => {
                   const urgentShortage = row.urgentOrder < 0;
                   const futureShortage = row.futureOrder < 0;
                   const anyShortage = urgentShortage || futureShortage;
