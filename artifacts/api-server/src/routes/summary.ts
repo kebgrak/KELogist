@@ -109,7 +109,7 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
   const summary = await computeSummary(weekId);
   if (!summary) { res.status(404).json({ error: "Week not found" }); return; }
 
-  const data = summary.rows.map((r) => ({
+  const data = summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0).map((r) => ({
     "Part Number": r.partNumber,
     "Description": r.description,
     "Unit": r.unit ?? "",
