@@ -1,5 +1,9 @@
+process.env["TZ"] = "Europe/Sofia";
+
 import app from "./app";
 import { logger } from "./lib/logger";
+import cron from "node-cron";
+import { db, inventoryItemsTable } from "@workspace/db";
 
 const rawPort = process.env["PORT"];
 
@@ -23,3 +27,16 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 });
+
+cron.schedule(
+  "0 22 * * 0",
+  async () => {
+    try {
+      const result = await db.delete(inventoryItemsTable);
+      logger.info({ result }, "Sunday auto-reset: all inventory items cleared");
+    } catch (err) {
+      logger.error({ err }, "Sunday auto-reset failed");
+    }
+  },
+  { timezone: "Europe/Sofia" },
+);
