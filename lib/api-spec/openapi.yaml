@@ -1088,7 +1088,7 @@ components:
     # ─── SUMMARY ───────────────────────────────────────────────────────────────
     SummaryRow:
       type: object
-      required: [materialId, partNumber, description, requiredUrgent, requiredFuture, inStock, availableAfterUrgent, shortage]
+      required: [materialId, partNumber, description, requiredUrgent, requiredFuture, inStock, urgentOrder, futureOrder]
       properties:
         materialId:
           type: string
@@ -1104,9 +1104,9 @@ components:
           type: number
         inStock:
           type: number
-        availableAfterUrgent:
+        urgentOrder:
           type: number
-        shortage:
+        futureOrder:
           type: number
 
     MaterialSummary:
@@ -1123,7 +1123,7 @@ components:
             $ref: "#/components/schemas/SummaryRow"
         totals:
           type: object
-          required: [totalRequiredUrgent, totalRequiredFuture, totalInStock, totalShortage]
+          required: [totalRequiredUrgent, totalRequiredFuture, totalInStock, totalUrgentOrder, totalFutureOrder]
           properties:
             totalRequiredUrgent:
               type: number
@@ -1131,7 +1131,9 @@ components:
               type: number
             totalInStock:
               type: number
-            totalShortage:
+            totalUrgentOrder:
+              type: number
+            totalFutureOrder:
               type: number
 
     ImportResult:

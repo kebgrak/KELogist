@@ -61,8 +61,10 @@ async function computeSummary(weekId: number) {
     const requiredUrgent = Math.round((urgentMap.get(materialId) ?? 0) * 10000) / 10000;
     const requiredFuture = Math.round((futureMap.get(materialId) ?? 0) * 10000) / 10000;
     const inStock = Math.round((stockMap.get(materialId) ?? 0) * 10000) / 10000;
-    const availableAfterUrgent = Math.round((inStock - requiredUrgent) * 10000) / 10000;
-    const shortage = Math.round((availableAfterUrgent - requiredFuture) * 10000) / 10000;
+    const urgentOrder = Math.round((inStock - requiredUrgent) * 10000) / 10000;
+    const futureOrder = urgentOrder < 0
+      ? Math.round(requiredFuture * 10000) / 10000
+      : Math.round((urgentOrder - requiredFuture) * 10000) / 10000;
 
     rows.push({
       materialId: String(materialId),
@@ -72,8 +74,8 @@ async function computeSummary(weekId: number) {
       requiredUrgent,
       requiredFuture,
       inStock,
-      availableAfterUrgent,
-      shortage,
+      urgentOrder,
+      futureOrder,
     });
   }
 
@@ -83,7 +85,8 @@ async function computeSummary(weekId: number) {
     totalRequiredUrgent: Math.round(rows.reduce((s, r) => s + r.requiredUrgent, 0) * 10000) / 10000,
     totalRequiredFuture: Math.round(rows.reduce((s, r) => s + r.requiredFuture, 0) * 10000) / 10000,
     totalInStock: Math.round(rows.reduce((s, r) => s + r.inStock, 0) * 10000) / 10000,
-    totalShortage: Math.round(rows.filter(r => r.shortage < 0).reduce((s, r) => s + r.shortage, 0) * 10000) / 10000,
+    totalUrgentOrder: Math.round(rows.reduce((s, r) => s + r.urgentOrder, 0) * 10000) / 10000,
+    totalFutureOrder: Math.round(rows.reduce((s, r) => s + r.futureOrder, 0) * 10000) / 10000,
   };
 
   return { weekId: String(weekId), weekLabel: week.label, rows, totals };
@@ -113,8 +116,8 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Required Urgent": r.requiredUrgent,
     "Required Future": r.requiredFuture,
     "In Stock": r.inStock,
-    "Available after Urgent": r.availableAfterUrgent,
-    "Shortage": r.shortage,
+    "Urgent order": r.urgentOrder,
+    "Future order": r.futureOrder,
   }));
 
   data.push({
@@ -124,11 +127,11 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Required Urgent": summary.totals.totalRequiredUrgent,
     "Required Future": summary.totals.totalRequiredFuture,
     "In Stock": summary.totals.totalInStock,
-    "Available after Urgent": 0,
-    "Shortage": summary.totals.totalShortage,
+    "Urgent order": summary.totals.totalUrgentOrder,
+    "Future order": summary.totals.totalFutureOrder,
   });
 
-  const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 22, 12]);
+  const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 16, 14]);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="summary-${summary.weekLabel}.xlsx"`);
   res.send(buffer);

@@ -534,14 +534,15 @@ export const GetMaterialSummaryResponse = zod.object({
   "requiredUrgent": zod.number(),
   "requiredFuture": zod.number(),
   "inStock": zod.number(),
-  "availableAfterUrgent": zod.number(),
-  "shortage": zod.number()
+  "urgentOrder": zod.number(),
+  "futureOrder": zod.number()
 })),
   "totals": zod.object({
   "totalRequiredUrgent": zod.number(),
   "totalRequiredFuture": zod.number(),
   "totalInStock": zod.number(),
-  "totalShortage": zod.number()
+  "totalUrgentOrder": zod.number(),
+  "totalFutureOrder": zod.number()
 })
 })
 

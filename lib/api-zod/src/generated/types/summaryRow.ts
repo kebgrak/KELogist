@@ -15,6 +15,6 @@ export interface SummaryRow {
   requiredUrgent: number;
   requiredFuture: number;
   inStock: number;
-  availableAfterUrgent: number;
-  shortage: number;
+  urgentOrder: number;
+  futureOrder: number;
 }

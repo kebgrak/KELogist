@@ -31,7 +31,8 @@ export default function Summary() {
 
   if (!summary || !week) return <div className="p-8">Summary not found.</div>;
 
-  const shortageRowsCount = summary.rows.filter(r => r.shortage < 0).length;
+  const totals = summary.totals;
+  const shortageRowsCount = summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0).length;
 
   return (
     <div className="p-8 space-y-6">
@@ -47,13 +48,13 @@ export default function Summary() {
             <p className="text-muted-foreground">Requirements for {summary.weekLabel}</p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-3">
           <div className="px-4 py-2 bg-background border rounded-md text-sm font-medium flex items-center gap-2">
             {shortageRowsCount > 0 ? (
-              <><AlertCircle className="w-4 h-4 text-destructive" /> {shortageRowsCount} materials with shortage</>
+              <><AlertCircle className="w-4 h-4 text-destructive" /> {shortageRowsCount} материала с недостиг</>
             ) : (
-              <><CheckCircle2 className="w-4 h-4 text-green-500" /> All materials sufficient</>
+              <><CheckCircle2 className="w-4 h-4 text-green-500" /> Всички материали са достатъчни</>
             )}
           </div>
           <Button asChild>
@@ -92,11 +93,11 @@ export default function Summary() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Shortage</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Future order (нето)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${summary.totals.totalShortage < 0 ? "text-destructive" : "text-green-600"}`}>
-              {summary.totals.totalShortage < 0 ? "" : "+"}{summary.totals.totalShortage.toFixed(2)}
+            <div className={`text-2xl font-bold ${summary.totals.totalFutureOrder < 0 ? "text-destructive" : "text-green-600"}`}>
+              {summary.totals.totalFutureOrder > 0 ? "+" : ""}{summary.totals.totalFutureOrder.toFixed(2)}
             </div>
           </CardContent>
         </Card>
@@ -104,7 +105,7 @@ export default function Summary() {
 
       <Card>
         <CardHeader className="py-4">
-          <CardTitle className="text-lg">Detailed Breakdown</CardTitle>
+          <CardTitle className="text-lg">Детайлна разбивка</CardTitle>
         </CardHeader>
         <div className="rounded-b-md border-t overflow-auto">
           <Table>
@@ -116,8 +117,8 @@ export default function Summary() {
                 <TableHead className="w-[110px] text-right text-orange-600">Req. Urgent</TableHead>
                 <TableHead className="w-[110px] text-right text-blue-600">Req. Future</TableHead>
                 <TableHead className="w-[100px] text-right">In Stock</TableHead>
-                <TableHead className="w-[130px] text-right">After Urgent</TableHead>
-                <TableHead className="w-[100px] text-right">Shortage</TableHead>
+                <TableHead className="w-[120px] text-right">Urgent order</TableHead>
+                <TableHead className="w-[120px] text-right">Future order</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,20 +130,22 @@ export default function Summary() {
                 </TableRow>
               ) : (
                 summary.rows.map((row) => {
-                  const hasShortage = row.shortage < 0;
+                  const urgentShortage = row.urgentOrder < 0;
+                  const futureShortage = row.futureOrder < 0;
+                  const anyShortage = urgentShortage || futureShortage;
                   return (
-                    <TableRow key={row.materialId} className={hasShortage ? "bg-red-50/40 dark:bg-red-950/10" : ""}>
+                    <TableRow key={row.materialId} className={anyShortage ? "bg-red-50/40 dark:bg-red-950/10" : ""}>
                       <TableCell className="font-medium font-mono text-sm">{row.partNumber}</TableCell>
                       <TableCell>{row.description}</TableCell>
                       <TableCell className="text-muted-foreground">{row.unit || "-"}</TableCell>
                       <TableCell className="text-right font-medium text-orange-600">{row.requiredUrgent.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-medium text-blue-600">{row.requiredFuture.toFixed(2)}</TableCell>
                       <TableCell className="text-right">{row.inStock.toFixed(2)}</TableCell>
-                      <TableCell className={`text-right font-medium ${row.availableAfterUrgent < 0 ? "text-destructive" : "text-green-600"}`}>
-                        {row.availableAfterUrgent > 0 ? "+" : ""}{row.availableAfterUrgent.toFixed(2)}
+                      <TableCell className={`text-right font-semibold ${urgentShortage ? "text-destructive" : "text-green-600"}`}>
+                        {row.urgentOrder > 0 ? "+" : ""}{row.urgentOrder.toFixed(2)}
                       </TableCell>
-                      <TableCell className={`text-right font-bold ${hasShortage ? "text-destructive" : "text-green-600"}`}>
-                        {row.shortage > 0 ? "+" : ""}{row.shortage.toFixed(2)}
+                      <TableCell className={`text-right font-bold ${futureShortage ? "text-destructive" : "text-green-600"}`}>
+                        {row.futureOrder > 0 ? "+" : ""}{row.futureOrder.toFixed(2)}
                       </TableCell>
                     </TableRow>
                   );

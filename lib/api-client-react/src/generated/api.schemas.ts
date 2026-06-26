@@ -211,15 +211,16 @@ export interface SummaryRow {
   requiredUrgent: number;
   requiredFuture: number;
   inStock: number;
-  availableAfterUrgent: number;
-  shortage: number;
+  urgentOrder: number;
+  futureOrder: number;
 }
 
 export type MaterialSummaryTotals = {
   totalRequiredUrgent: number;
   totalRequiredFuture: number;
   totalInStock: number;
-  totalShortage: number;
+  totalUrgentOrder: number;
+  totalFutureOrder: number;
 };
 
 export interface MaterialSummary {
