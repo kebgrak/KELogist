@@ -11,6 +11,7 @@ export default function Summary() {
   const params = useParams();
   const weekId = params.weekId;
   const { token } = useAuth();
+  const [shortagesOnly, setShortagesOnly] = useState(false);
 
   const { data: week, isLoading: isWeekLoading } = useGetWeek(
     weekId || "",
@@ -33,7 +34,6 @@ export default function Summary() {
   if (!summary || !week) return <div className="p-8">Summary not found.</div>;
 
   const totals = summary.totals;
-  const [shortagesOnly, setShortagesOnly] = useState(false);
   const shortageRowsCount = summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0).length;
   const visibleRows = shortagesOnly ? summary.rows.filter(r => r.urgentOrder < 0 || r.futureOrder < 0) : summary.rows;
 
@@ -75,7 +75,7 @@ export default function Summary() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Required — Urgent</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{summary.totals.totalRequiredUrgent.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-orange-600">{totals.totalRequiredUrgent.toFixed(2)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -83,7 +83,7 @@ export default function Summary() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Required — Future</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{summary.totals.totalRequiredFuture.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-blue-600">{totals.totalRequiredFuture.toFixed(2)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -91,7 +91,7 @@ export default function Summary() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Total In Stock</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{summary.totals.totalInStock.toFixed(2)}</div>
+            <div className="text-2xl font-bold">{totals.totalInStock.toFixed(2)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -99,8 +99,8 @@ export default function Summary() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Future order (нето)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${summary.totals.totalFutureOrder < 0 ? "text-destructive" : "text-green-600"}`}>
-              {summary.totals.totalFutureOrder > 0 ? "+" : ""}{summary.totals.totalFutureOrder.toFixed(2)}
+            <div className={`text-2xl font-bold ${totals.totalFutureOrder < 0 ? "text-destructive" : "text-green-600"}`}>
+              {totals.totalFutureOrder > 0 ? "+" : ""}{totals.totalFutureOrder.toFixed(2)}
             </div>
           </CardContent>
         </Card>
