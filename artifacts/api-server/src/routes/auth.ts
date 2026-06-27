@@ -11,7 +11,35 @@ const router: IRouter = Router();
 
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
 
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_LOGIN_ATTEMPTS = 10;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+
+function checkLoginRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const record = loginAttempts.get(ip);
+
+  if (!record || now > record.resetAt) {
+    loginAttempts.set(ip, { count: 1, resetAt: now + LOCKOUT_DURATION_MS });
+    return true;
+  }
+
+  if (record.count >= MAX_LOGIN_ATTEMPTS) {
+    return false;
+  }
+
+  record.count++;
+  return true;
+}
+
 router.post("/auth/login", async (req, res): Promise<void> => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+
+  if (!checkLoginRateLimit(ip)) {
+    res.status(429).json({ error: "Too many login attempts. Please try again later." });
+    return;
+  }
+
   const { username, password } = req.body as { username: string; password: string };
 
   if (!username || !password) {
@@ -30,6 +58,8 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }
+
+  loginAttempts.delete(ip);
 
   const token = signToken({ userId: user.id, username: user.username });
   res.json({ token, user: { id: String(user.id), username: user.username } });

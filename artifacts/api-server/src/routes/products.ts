@@ -223,8 +223,14 @@ router.patch("/products/:id", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const updates = req.body as { code?: string; name?: string; description?: string };
-  const [prod] = await db.update(productsTable).set({ ...updates, updatedAt: new Date() }).where(eq(productsTable.id, id)).returning();
+  const { code, name, description } = req.body as { code?: string; name?: string; description?: string };
+
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (code !== undefined) updates.code = code;
+  if (name !== undefined) updates.name = name;
+  if (description !== undefined) updates.description = description;
+
+  const [prod] = await db.update(productsTable).set(updates).where(eq(productsTable.id, id)).returning();
   if (!prod) { res.status(404).json({ error: "Product not found" }); return; }
 
   res.json({ ...prod, id: String(prod.id), bomCount: 0 });

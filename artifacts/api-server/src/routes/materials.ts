@@ -110,11 +110,17 @@ router.patch("/materials/:id", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const updates = req.body as { partNumber?: string; description?: string; unit?: string; notes?: string };
+  const { partNumber, description, unit, notes } = req.body as { partNumber?: string; description?: string; unit?: string; notes?: string };
+
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (partNumber !== undefined) updates.partNumber = partNumber;
+  if (description !== undefined) updates.description = description;
+  if (unit !== undefined) updates.unit = unit;
+  if (notes !== undefined) updates.notes = notes;
 
   const [mat] = await db
     .update(materialsTable)
-    .set({ ...updates, updatedAt: new Date() })
+    .set(updates)
     .where(eq(materialsTable.id, id))
     .returning();
 

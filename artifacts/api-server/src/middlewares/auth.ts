@@ -1,7 +1,11 @@
 import { type Request, type Response, type NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.SESSION_SECRET ?? "kebglogist-secret-key";
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET environment variable is required but was not provided.");
+}
+
+const JWT_SECRET = process.env.SESSION_SECRET;
 
 export interface JwtPayload {
   userId: number;
@@ -14,22 +18,16 @@ export function signToken(payload: JwtPayload): string {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  const queryToken = req.query?.token as string | undefined;
 
-  let token: string | undefined;
-  if (authHeader?.startsWith("Bearer ")) {
-    token = authHeader.slice(7);
-  } else if (queryToken) {
-    token = queryToken;
-  }
-
-  if (!token) {
+  if (!authHeader?.startsWith("Bearer ")) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
+  const token = authHeader.slice(7);
+
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as JwtPayload;
+    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as JwtPayload;
     (req as Request & { user: JwtPayload }).user = payload;
     next();
   } catch {
