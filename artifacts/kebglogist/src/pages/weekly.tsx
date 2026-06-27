@@ -3,6 +3,16 @@ import { useListWeeks, useCreateWeek } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,6 +35,7 @@ type WeekFormValues = z.infer<typeof weekSchema>;
 
 export default function Weekly() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -56,11 +67,8 @@ export default function Weekly() {
 
   const activeWeek = weeks?.find(w => w.status === "active");
 
-  const handleResetInventory = async () => {
-    if (!activeWeek) {
-      toast({ title: "Няма активна седмица", variant: "destructive" });
-      return;
-    }
+  const handleResetConfirmed = async () => {
+    if (!activeWeek) return;
     setIsResetting(true);
     try {
       const res = await fetch("/api/inventory/reset-all", {
@@ -69,7 +77,10 @@ export default function Weekly() {
         body: JSON.stringify({ weekId: activeWeek.id }),
       });
       if (!res.ok) throw new Error("Failed");
-      toast({ title: "Наличностите са нулирани", description: `Всички наличности за ${activeWeek.label} са изтрити.` });
+      toast({
+        title: "Наличностите са нулирани",
+        description: `Всички наличности за ${activeWeek.label} са изтрити.`,
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
     } catch {
@@ -89,7 +100,7 @@ export default function Weekly() {
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            onClick={handleResetInventory}
+            onClick={() => setIsResetConfirmOpen(true)}
             disabled={isResetting || !activeWeek}
             className="text-destructive border-destructive/40 hover:bg-destructive/10"
           >
@@ -173,6 +184,27 @@ export default function Weekly() {
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={isResetConfirmOpen} onOpenChange={setIsResetConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Нулиране на всички наличности</AlertDialogTitle>
+            <AlertDialogDescription>
+              Сигурни ли сте? Това ще изтрие всички наличности за активната седмица
+              {activeWeek ? ` (${activeWeek.label})` : ""}. Действието не може да бъде отменено.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отказ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleResetConfirmed}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Нулирай
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent>
