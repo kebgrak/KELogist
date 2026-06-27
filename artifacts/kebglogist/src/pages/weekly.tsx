@@ -10,10 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Plus, ChevronRight, Calendar, Loader2 } from "lucide-react";
+import { Plus, ChevronRight, Calendar, Loader2, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
 
 const weekSchema = z.object({
   label: z.string().min(1, "Week label is required"),
@@ -24,8 +25,10 @@ type WeekFormValues = z.infer<typeof weekSchema>;
 
 export default function Weekly() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { token } = useAuth();
 
   const { data: weeks, isLoading } = useListWeeks();
   const createMutation = useCreateWeek();
@@ -51,6 +54,31 @@ export default function Weekly() {
     );
   };
 
+  const activeWeek = weeks?.find(w => w.status === "active");
+
+  const handleResetInventory = async () => {
+    if (!activeWeek) {
+      toast({ title: "Няма активна седмица", variant: "destructive" });
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const res = await fetch("/api/inventory/reset-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ weekId: activeWeek.id }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "Наличностите са нулирани", description: `Всички наличности за ${activeWeek.label} са изтрити.` });
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+    } catch {
+      toast({ title: "Грешка при нулиране", variant: "destructive" });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <div className="p-8 space-y-6">
       <div className="flex items-center justify-between">
@@ -58,10 +86,21 @@ export default function Weekly() {
           <h2 className="text-3xl font-bold tracking-tight">Weekly Processing</h2>
           <p className="text-muted-foreground">Manage production weeks and material requirements</p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          New Week
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleResetInventory}
+            disabled={isResetting || !activeWeek}
+            className="text-destructive border-destructive/40 hover:bg-destructive/10"
+          >
+            {isResetting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+            Нулирай всички наличности
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            New Week
+          </Button>
+        </div>
       </div>
 
       <Card>

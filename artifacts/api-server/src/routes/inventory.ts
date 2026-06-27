@@ -46,6 +46,7 @@ router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
       weekId: inventoryItemsTable.weekId,
       materialId: inventoryItemsTable.materialId,
       quantity: inventoryItemsTable.quantity,
+      source: inventoryItemsTable.source,
       partNumber: materialsTable.partNumber,
       materialDescription: materialsTable.description,
       unit: materialsTable.unit,
@@ -72,20 +73,18 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
 
   const rows = await readXlsxBuffer(req.file.buffer);
-
   const fileHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
   const sampleRow = rows[0] ?? {};
-
   let imported = 0;
   let skipped = 0;
   const errors: string[] = [];
+  const wId = parseInt(weekId, 10);
 
-  await db.delete(inventoryItemsTable).where(eq(inventoryItemsTable.weekId, parseInt(weekId, 10)));
+  await db.delete(inventoryItemsTable).where(and(eq(inventoryItemsTable.weekId, wId), eq(inventoryItemsTable.source, "file5")));
 
   for (const row of rows) {
     const partNumber = partNumberCol ? String(row[partNumberCol] ?? "").trim() : detectPartNumber(row);
     const quantity = partNumberCol && quantityCol ? parseFloat(String(row[quantityCol] ?? "0")) : detectQuantity(row);
-
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
@@ -97,8 +96,7 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
           .returning();
         mat = created;
       }
-
-      await db.insert(inventoryItemsTable).values({ weekId: parseInt(weekId, 10), materialId: mat.id, quantity: String(quantity) });
+      await db.insert(inventoryItemsTable).values({ weekId: wId, materialId: mat.id, quantity: String(quantity), source: "file5" });
       imported++;
     } catch (err) {
       errors.push(`Error: ${String(err)}`);
@@ -106,7 +104,7 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
     }
   }
 
-  await db.update(weeksTable).set({ inventoryImported: true }).where(eq(weeksTable.id, parseInt(weekId, 10)));
+  await db.update(weeksTable).set({ inventoryImported: true }).where(eq(weeksTable.id, wId));
   res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Imported ${imported} inventory items` });
 });
 
@@ -116,20 +114,16 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
 
   const rows = await readXlsxBuffer(req.file.buffer);
-
   const fileHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
   const sampleRow = rows[0] ?? {};
-
   let imported = 0;
   let skipped = 0;
   const errors: string[] = [];
-
   const wId = parseInt(weekId, 10);
 
   for (const row of rows) {
     const partNumber = partNumberCol ? String(row[partNumberCol] ?? "").trim() : detectPartNumber(row);
     const quantity = partNumberCol && quantityCol ? parseFloat(String(row[quantityCol] ?? "0")) : detectQuantity(row);
-
     if (!partNumber || isNaN(quantity)) { skipped++; continue; }
 
     try {
@@ -145,16 +139,13 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
       const [existing] = await db
         .select()
         .from(inventoryItemsTable)
-        .where(and(eq(inventoryItemsTable.weekId, wId), eq(inventoryItemsTable.materialId, mat.id)));
+        .where(and(eq(inventoryItemsTable.weekId, wId), eq(inventoryItemsTable.materialId, mat.id), eq(inventoryItemsTable.source, "file1b")));
 
       if (existing) {
         const newQty = parseFloat(existing.quantity) + quantity;
-        await db
-          .update(inventoryItemsTable)
-          .set({ quantity: String(newQty) })
-          .where(eq(inventoryItemsTable.id, existing.id));
+        await db.update(inventoryItemsTable).set({ quantity: String(newQty) }).where(eq(inventoryItemsTable.id, existing.id));
       } else {
-        await db.insert(inventoryItemsTable).values({ weekId: wId, materialId: mat.id, quantity: String(quantity) });
+        await db.insert(inventoryItemsTable).values({ weekId: wId, materialId: mat.id, quantity: String(quantity), source: "file1b" });
       }
       imported++;
     } catch (err) {
@@ -165,6 +156,18 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
 
   await db.update(weeksTable).set({ ordersImported: true }).where(eq(weeksTable.id, wId));
   res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Added ${imported} inventory items from File 1B` });
+});
+
+router.post("/inventory/reset-all", requireAuth, async (req, res): Promise<void> => {
+  const { weekId } = req.body as { weekId?: string };
+  if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
+  const wId = parseInt(weekId, 10);
+  if (isNaN(wId)) { res.status(400).json({ error: "Invalid weekId" }); return; }
+
+  await db.delete(inventoryItemsTable).where(eq(inventoryItemsTable.weekId, wId));
+  await db.update(weeksTable).set({ inventoryImported: false }).where(eq(weeksTable.id, wId));
+
+  res.json({ message: "All inventory items cleared for the week" });
 });
 
 export default router;

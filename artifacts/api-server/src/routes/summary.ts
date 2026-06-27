@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable } from "@workspace/db";
+import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable, productsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { writeXlsxBuffer } from "../lib/excel";
@@ -30,7 +30,6 @@ async function computeSummary(weekId: number) {
         .select({ materialId: bomEntriesTable.materialId, quantity: bomEntriesTable.quantity })
         .from(bomEntriesTable)
         .where(eq(bomEntriesTable.productId, order.productId));
-
       for (const entry of bom) {
         const needed = parseFloat(entry.quantity) * qty;
         map.set(entry.materialId, (map.get(entry.materialId) ?? 0) + needed);
@@ -42,16 +41,41 @@ async function computeSummary(weekId: number) {
   await accumulateRequirements(futureOrders, futureMap);
 
   const inventory = await db
-    .select({ materialId: inventoryItemsTable.materialId, quantity: inventoryItemsTable.quantity })
+    .select({ materialId: inventoryItemsTable.materialId, quantity: inventoryItemsTable.quantity, source: inventoryItemsTable.source })
     .from(inventoryItemsTable)
     .where(eq(inventoryItemsTable.weekId, weekId));
 
-  const stockMap = new Map<number, number>();
+  const stock5Map = new Map<number, number>();
+  const stock1bMap = new Map<number, number>();
   for (const item of inventory) {
-    stockMap.set(item.materialId, parseFloat(item.quantity));
+    const qty = parseFloat(item.quantity);
+    if (item.source === "file5") {
+      stock5Map.set(item.materialId, (stock5Map.get(item.materialId) ?? 0) + qty);
+    } else if (item.source === "file1b") {
+      stock1bMap.set(item.materialId, (stock1bMap.get(item.materialId) ?? 0) + qty);
+    } else {
+      stock5Map.set(item.materialId, (stock5Map.get(item.materialId) ?? 0) + qty);
+    }
   }
 
-  const allMaterialIds = new Set([...urgentMap.keys(), ...futureMap.keys(), ...stockMap.keys()]);
+  const allBomEntries = await db
+    .select({ materialId: bomEntriesTable.materialId, productCode: productsTable.code })
+    .from(bomEntriesTable)
+    .innerJoin(productsTable, eq(productsTable.id, bomEntriesTable.productId));
+
+  const partOfMap = new Map<number, string[]>();
+  for (const entry of allBomEntries) {
+    const codes = partOfMap.get(entry.materialId) ?? [];
+    if (!codes.includes(entry.productCode)) codes.push(entry.productCode);
+    partOfMap.set(entry.materialId, codes);
+  }
+
+  const allMaterialIds = new Set([
+    ...urgentMap.keys(),
+    ...futureMap.keys(),
+    ...stock5Map.keys(),
+    ...stock1bMap.keys(),
+  ]);
 
   const rows = [];
   for (const materialId of allMaterialIds) {
@@ -60,11 +84,15 @@ async function computeSummary(weekId: number) {
 
     const requiredUrgent = Math.round((urgentMap.get(materialId) ?? 0) * 10000) / 10000;
     const requiredFuture = Math.round((futureMap.get(materialId) ?? 0) * 10000) / 10000;
-    const inStock = Math.round((stockMap.get(materialId) ?? 0) * 10000) / 10000;
+    const stock5 = Math.round((stock5Map.get(materialId) ?? 0) * 10000) / 10000;
+    const stock1b = Math.round((stock1bMap.get(materialId) ?? 0) * 10000) / 10000;
+    const inStock = Math.round((stock5 + stock1b) * 10000) / 10000;
     const urgentOrder = Math.round((inStock - requiredUrgent) * 10000) / 10000;
     const futureOrder = urgentOrder < 0
       ? Math.round(-requiredFuture * 10000) / 10000
       : Math.round((urgentOrder - requiredFuture) * 10000) / 10000;
+
+    const partOf = (partOfMap.get(materialId) ?? []).sort().join(", ");
 
     rows.push({
       materialId: String(materialId),
@@ -73,9 +101,12 @@ async function computeSummary(weekId: number) {
       unit: mat.unit ?? null,
       requiredUrgent,
       requiredFuture,
+      stock5,
+      stock1b,
       inStock,
       urgentOrder,
       futureOrder,
+      partOf,
     });
   }
 
@@ -115,9 +146,12 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Unit": r.unit ?? "",
     "Required Urgent": r.requiredUrgent,
     "Required Future": r.requiredFuture,
-    "In Stock": r.inStock,
+    "Stock 5": r.stock5,
+    "Stock 1B": r.stock1b,
+    "Total Stock": r.inStock,
     "Urgent order": r.urgentOrder,
     "Future order": r.futureOrder,
+    "Part of": r.partOf,
   }));
 
   data.push({
@@ -126,12 +160,15 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
     "Unit": "",
     "Required Urgent": summary.totals.totalRequiredUrgent,
     "Required Future": summary.totals.totalRequiredFuture,
-    "In Stock": summary.totals.totalInStock,
+    "Stock 5": 0,
+    "Stock 1B": 0,
+    "Total Stock": summary.totals.totalInStock,
     "Urgent order": summary.totals.totalUrgentOrder,
     "Future order": summary.totals.totalFutureOrder,
+    "Part of": "",
   });
 
-  const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 16, 14]);
+  const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 12, 14, 16, 14, 30]);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="summary-${summary.weekLabel}.xlsx"`);
   res.send(buffer);

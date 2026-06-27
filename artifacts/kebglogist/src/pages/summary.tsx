@@ -88,7 +88,7 @@ export default function Summary() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total In Stock</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Stock</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totals.totalInStock.toFixed(2)}</div>
@@ -129,15 +129,18 @@ export default function Summary() {
                 <TableHead className="w-[60px]">Unit</TableHead>
                 <TableHead className="w-[110px] text-right text-orange-600">Req. Urgent</TableHead>
                 <TableHead className="w-[110px] text-right text-blue-600">Req. Future</TableHead>
-                <TableHead className="w-[100px] text-right">In Stock</TableHead>
+                <TableHead className="w-[100px] text-right">Stock 5</TableHead>
+                <TableHead className="w-[100px] text-right">Stock 1B</TableHead>
+                <TableHead className="w-[110px] text-right font-semibold">Total Stock</TableHead>
                 <TableHead className="w-[120px] text-right">Urgent order</TableHead>
                 <TableHead className="w-[120px] text-right">Future order</TableHead>
+                <TableHead className="min-w-[160px]">Part of</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
                     {shortagesOnly ? "Няма материали с недостиг." : "No materials required for this week's orders."}
                   </TableCell>
                 </TableRow>
@@ -153,13 +156,16 @@ export default function Summary() {
                       <TableCell className="text-muted-foreground">{row.unit || "-"}</TableCell>
                       <TableCell className="text-right font-medium text-orange-600">{row.requiredUrgent.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-medium text-blue-600">{row.requiredFuture.toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{row.inStock.toFixed(2)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{(row.stock5 ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{(row.stock1b ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold">{row.inStock.toFixed(2)}</TableCell>
                       <TableCell className={`text-right font-semibold ${urgentShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.urgentOrder > 0 ? "+" : ""}{row.urgentOrder.toFixed(2)}
                       </TableCell>
                       <TableCell className={`text-right font-bold ${futureShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.futureOrder > 0 ? "+" : ""}{row.futureOrder.toFixed(2)}
                       </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
                     </TableRow>
                   );
                 })

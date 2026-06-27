@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, text, timestamp } from "drizzle-orm/pg-core";
 import { weeksTable } from "./weeks";
 import { materialsTable } from "./materials";
 import { createInsertSchema } from "drizzle-zod";
@@ -9,6 +9,7 @@ export const inventoryItemsTable = pgTable("inventory_items", {
   weekId: integer("week_id").notNull().references(() => weeksTable.id, { onDelete: "cascade" }),
   materialId: integer("material_id").notNull().references(() => materialsTable.id, { onDelete: "restrict" }),
   quantity: numeric("quantity", { precision: 15, scale: 4 }).notNull(),
+  source: text("source"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
