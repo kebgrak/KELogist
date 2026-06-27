@@ -18,13 +18,16 @@ export function signToken(payload: JwtPayload): string {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
+  const queryToken = typeof req.query.token === "string" ? req.query.token : null;
 
-  if (!authHeader?.startsWith("Bearer ")) {
+  const token = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : queryToken;
+
+  if (!token) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-
-  const token = authHeader.slice(7);
 
   try {
     const payload = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as JwtPayload;
