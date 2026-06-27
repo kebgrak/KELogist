@@ -120,8 +120,8 @@ export default function Summary() {
             </Button>
           </div>
         </CardHeader>
-        <div className="rounded-b-md border-t overflow-auto">
-          <Table>
+        <div className="rounded-b-md border-t overflow-x-auto">
+          <Table className="min-w-max">
             <TableHeader className="bg-muted/80 sticky top-0 backdrop-blur-sm z-10">
               <TableRow>
                 <TableHead className="w-[140px]">Part Number</TableHead>
