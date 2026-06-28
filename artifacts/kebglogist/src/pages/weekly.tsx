@@ -17,7 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Plus, ChevronRight, Calendar, Loader2, Trash2 } from "lucide-react";
@@ -26,8 +26,30 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 
+function getISOWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+function getMondayOfNextWeek(): string {
+  const today = new Date();
+  const day = today.getDay();
+  const daysUntilNextMonday = day === 0 ? 1 : 8 - day;
+  const nextMonday = new Date(today);
+  nextMonday.setDate(today.getDate() + daysUntilNextMonday);
+  return nextMonday.toISOString().split("T")[0];
+}
+
+function labelFromDate(dateStr: string): string {
+  if (!dateStr) return "";
+  const date = new Date(dateStr + "T12:00:00");
+  return `CW${getISOWeekNumber(date)}`;
+}
+
 const weekSchema = z.object({
-  label: z.string().min(1, "Week label is required"),
   startDate: z.string().min(1, "Start date is required"),
 });
 
@@ -47,18 +69,22 @@ export default function Weekly() {
   const form = useForm<WeekFormValues>({
     resolver: zodResolver(weekSchema),
     defaultValues: {
-      label: "",
-      startDate: new Date().toISOString().split("T")[0],
+      startDate: getMondayOfNextWeek(),
     },
   });
 
+  const startDateValue = useWatch({ control: form.control, name: "startDate" });
+  const previewLabel = labelFromDate(startDateValue);
+
   const onSubmit = (data: WeekFormValues) => {
+    const label = labelFromDate(data.startDate);
     createMutation.mutate(
-      { data },
+      { data: { label, startDate: data.startDate } },
       {
         onSuccess: () => {
-          toast({ title: "Week created" });
+          toast({ title: `Week ${label} created` });
           setIsCreateOpen(false);
+          form.reset({ startDate: getMondayOfNextWeek() });
           queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
         },
       }
@@ -215,23 +241,10 @@ export default function Weekly() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="label"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Week Label</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. W24-2023" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
                 name="startDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Start Date</FormLabel>
+                    <FormLabel>Start Date (Monday)</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -239,9 +252,17 @@ export default function Weekly() {
                   </FormItem>
                 )}
               />
+              {previewLabel && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="w-4 h-4" />
+                  Week label will be:
+                  <span className="font-mono font-semibold text-foreground">{previewLabel}</span>
+                </div>
+              )}
               <DialogFooter>
                 <Button type="submit" disabled={createMutation.isPending}>
-                  Create Week
+                  {createMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Create {previewLabel}
                 </Button>
               </DialogFooter>
             </form>
