@@ -1,30 +1,45 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
 import { useLocation } from "wouter";
-import { User } from "@workspace/api-client-react";
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+}
 
 interface AuthContextType {
   token: string | null;
-  user: User | null;
-  login: (token: string, user: User) => void;
+  user: AuthUser | null;
+  login: (token: string, user: AuthUser) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function loadUser(): AuthUser | null {
+  try {
+    const str = localStorage.getItem("kebg_user");
+    if (!str) return null;
+    const u = JSON.parse(str) as AuthUser;
+    if (!u.role) u.role = u.username;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("kebg_token"));
-  const [user, setUser] = useState<User | null>(() => {
-    const userStr = localStorage.getItem("kebg_user");
-    return userStr ? JSON.parse(userStr) : null;
-  });
+  const [user, setUser] = useState<AuthUser | null>(loadUser);
   const [, setLocation] = useLocation();
 
-  const login = (newToken: string, newUser: User) => {
+  const login = (newToken: string, newUser: AuthUser) => {
+    const u: AuthUser = { ...newUser, role: newUser.role || newUser.username };
     setToken(newToken);
-    setUser(newUser);
+    setUser(u);
     localStorage.setItem("kebg_token", newToken);
-    localStorage.setItem("kebg_user", JSON.stringify(newUser));
+    localStorage.setItem("kebg_user", JSON.stringify(u));
   };
 
   const logout = () => {
@@ -44,8 +59,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (context === undefined) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }

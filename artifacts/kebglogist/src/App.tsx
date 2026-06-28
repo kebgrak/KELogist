@@ -1,10 +1,10 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/use-auth";
 import { AppLayout } from "@/components/layout/app-layout";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { setAuthTokenGetter, useGetCurrentWeek } from "@workspace/api-client-react";
 
 import Login from "@/pages/login";
 import Dashboard from "@/pages/dashboard";
@@ -15,6 +15,7 @@ import Weekly from "@/pages/weekly";
 import WeekDetail from "@/pages/week-detail";
 import Summary from "@/pages/summary";
 import Settings from "@/pages/settings";
+import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
 setAuthTokenGetter(() => localStorage.getItem("kebg_token"));
@@ -28,6 +29,13 @@ const queryClient = new QueryClient({
   },
 });
 
+function CurrentWeekSummaryRedirect() {
+  const { data: currentWeek, isLoading } = useGetCurrentWeek();
+  if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  if (!currentWeek) return <Redirect to="/dashboard" />;
+  return <Redirect to={`/summary/${currentWeek.id}`} />;
+}
+
 function Router() {
   return (
     <AppLayout>
@@ -40,8 +48,10 @@ function Router() {
         <Route path="/products/:id" component={ProductDetail} />
         <Route path="/weekly" component={Weekly} />
         <Route path="/weekly/:weekId" component={WeekDetail} />
+        <Route path="/summary" component={CurrentWeekSummaryRedirect} />
         <Route path="/summary/:weekId" component={Summary} />
         <Route path="/settings" component={Settings} />
+        <Route path="/admin" component={Admin} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
