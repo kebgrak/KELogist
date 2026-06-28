@@ -1,17 +1,50 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "wouter";
 import { useGetMaterialSummary, useGetWeek } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Download, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArrowLeft, Loader2, Download, AlertCircle, CheckCircle2, Save } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+
+type ResponseType = "quantity" | "in_clarification" | "cw_week";
+
+interface PurchasingResponseState {
+  responseType: ResponseType | null;
+  quantity: number | null;
+  cwWeek: number | null;
+  dirty?: boolean;
+}
+
+function getISOWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+function getUpcomingWeeks(count = 10): { week: number; label: string }[] {
+  const current = getISOWeekNumber(new Date());
+  return Array.from({ length: count }, (_, i) => {
+    const w = current + i;
+    return { week: w, label: `CW${w}` };
+  });
+}
+
+const upcomingWeeks = getUpcomingWeeks(10);
 
 export default function Summary() {
   const params = useParams();
   const weekId = params.weekId;
   const { token } = useAuth();
+  const { toast } = useToast();
   const [shortagesOnly, setShortagesOnly] = useState(false);
+  const [responses, setResponses] = useState<Record<string, PurchasingResponseState>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
 
   const { data: week, isLoading: isWeekLoading } = useGetWeek(
     weekId || "",
@@ -22,6 +55,106 @@ export default function Summary() {
     weekId || "",
     { query: { enabled: !!weekId } }
   );
+
+  useEffect(() => {
+    if (!weekId || !token) return;
+    fetch(`/api/purchasing-responses?weekId=${weekId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.json())
+      .then((data: Array<{ materialId: string; responseType: string; quantity: number | null; cwWeek: number | null }>) => {
+        const map: Record<string, PurchasingResponseState> = {};
+        for (const r of data) {
+          map[r.materialId] = {
+            responseType: r.responseType as ResponseType,
+            quantity: r.quantity,
+            cwWeek: r.cwWeek,
+          };
+        }
+        setResponses(map);
+      })
+      .catch(() => {});
+  }, [weekId, token]);
+
+  const saveResponse = useCallback(async (materialId: string, state: PurchasingResponseState) => {
+    if (!weekId || !token) return;
+    setSaving(prev => ({ ...prev, [materialId]: true }));
+    try {
+      await fetch("/api/purchasing-responses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          weekId,
+          materialId,
+          responseType: state.responseType,
+          quantity: state.quantity,
+          cwWeek: state.cwWeek,
+        }),
+      });
+      setResponses(prev => ({ ...prev, [materialId]: { ...state, dirty: false } }));
+    } catch {
+      toast({ title: "Грешка при запис", variant: "destructive" });
+    } finally {
+      setSaving(prev => ({ ...prev, [materialId]: false }));
+    }
+  }, [weekId, token, toast]);
+
+  const deleteResponse = useCallback(async (materialId: string) => {
+    if (!weekId || !token) return;
+    setSaving(prev => ({ ...prev, [materialId]: true }));
+    try {
+      await fetch(`/api/purchasing-responses/${weekId}/${materialId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setResponses(prev => {
+        const next = { ...prev };
+        delete next[materialId];
+        return next;
+      });
+    } catch {
+      toast({ title: "Грешка при изтриване", variant: "destructive" });
+    } finally {
+      setSaving(prev => ({ ...prev, [materialId]: false }));
+    }
+  }, [weekId, token, toast]);
+
+  const handleTypeChange = useCallback((materialId: string, value: string) => {
+    if (value === "none") {
+      deleteResponse(materialId);
+      return;
+    }
+    const next: PurchasingResponseState = {
+      responseType: value as ResponseType,
+      quantity: null,
+      cwWeek: value === "cw_week" ? upcomingWeeks[1]?.week ?? null : null,
+    };
+    setResponses(prev => ({ ...prev, [materialId]: next }));
+    if (value !== "quantity") {
+      saveResponse(materialId, next);
+    }
+  }, [deleteResponse, saveResponse]);
+
+  const handleQuantityChange = useCallback((materialId: string, val: string) => {
+    const qty = val === "" ? null : parseFloat(val);
+    setResponses(prev => ({
+      ...prev,
+      [materialId]: { ...prev[materialId], quantity: qty, dirty: true },
+    }));
+  }, []);
+
+  const handleQuantityBlur = useCallback((materialId: string) => {
+    const current = responses[materialId];
+    if (current?.dirty) {
+      saveResponse(materialId, { ...current, dirty: false });
+    }
+  }, [responses, saveResponse]);
+
+  const handleCwWeekChange = useCallback((materialId: string, week: number) => {
+    const next: PurchasingResponseState = { ...responses[materialId], cwWeek: week };
+    setResponses(prev => ({ ...prev, [materialId]: next }));
+    saveResponse(materialId, next);
+  }, [responses, saveResponse]);
 
   if (isSummaryLoading || isWeekLoading) {
     return (
@@ -125,7 +258,7 @@ export default function Summary() {
             <TableHeader className="bg-muted/80 sticky top-0 backdrop-blur-sm z-10">
               <TableRow>
                 <TableHead className="w-[140px]">Part Number</TableHead>
-                <TableHead>Description</TableHead>
+                <TableHead className="min-w-[200px]">Description</TableHead>
                 <TableHead className="w-[60px]">Unit</TableHead>
                 <TableHead className="w-[110px] text-right text-orange-600">Req. Urgent</TableHead>
                 <TableHead className="w-[110px] text-right text-blue-600">Req. Future</TableHead>
@@ -135,12 +268,13 @@ export default function Summary() {
                 <TableHead className="w-[120px] text-right">Urgent order</TableHead>
                 <TableHead className="w-[120px] text-right">Future order</TableHead>
                 <TableHead className="min-w-[160px]">Part of</TableHead>
+                <TableHead className="min-w-[240px]">Purchasing отговор</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={12} className="h-24 text-center text-muted-foreground">
                     {shortagesOnly ? "Няма материали с недостиг." : "No materials required for this week's orders."}
                   </TableCell>
                 </TableRow>
@@ -149,6 +283,9 @@ export default function Summary() {
                   const urgentShortage = row.urgentOrder < 0;
                   const futureShortage = row.futureOrder < 0;
                   const anyShortage = urgentShortage || futureShortage;
+                  const resp = responses[row.materialId];
+                  const isSaving = saving[row.materialId];
+
                   return (
                     <TableRow key={row.materialId} className={anyShortage ? "bg-red-50/40 dark:bg-red-950/10" : ""}>
                       <TableCell className="font-medium font-mono text-sm">{row.partNumber}</TableCell>
@@ -166,6 +303,65 @@ export default function Summary() {
                         {row.futureOrder > 0 ? "+" : ""}{row.futureOrder.toFixed(2)}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1.5 py-1">
+                          <div className="flex items-center gap-1.5">
+                            <Select
+                              value={resp?.responseType ?? "none"}
+                              onValueChange={(v) => handleTypeChange(row.materialId, v)}
+                            >
+                              <SelectTrigger className="h-7 text-xs flex-1">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">—</SelectItem>
+                                <SelectItem value="quantity">Количество</SelectItem>
+                                <SelectItem value="in_clarification">In clarification</SelectItem>
+                                <SelectItem value="cw_week">CW седмица</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground shrink-0" />}
+                          </div>
+                          {resp?.responseType === "quantity" && (
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                min={0}
+                                className="h-7 text-xs"
+                                placeholder="Количество..."
+                                value={resp.quantity ?? ""}
+                                onChange={(e) => handleQuantityChange(row.materialId, e.target.value)}
+                                onBlur={() => handleQuantityBlur(row.materialId)}
+                              />
+                              {resp.dirty && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7 shrink-0"
+                                  onClick={() => saveResponse(row.materialId, { ...resp, dirty: false })}
+                                >
+                                  <Save className="w-3 h-3" />
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                          {resp?.responseType === "cw_week" && (
+                            <Select
+                              value={resp.cwWeek != null ? String(resp.cwWeek) : ""}
+                              onValueChange={(v) => handleCwWeekChange(row.materialId, Number(v))}
+                            >
+                              <SelectTrigger className="h-7 text-xs">
+                                <SelectValue placeholder="Изберете седмица" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {upcomingWeeks.map(w => (
+                                  <SelectItem key={w.week} value={String(w.week)}>{w.label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   );
                 })

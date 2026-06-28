@@ -8,6 +8,7 @@ import weeksRouter from "./weeks";
 import ordersRouter from "./orders";
 import inventoryRouter from "./inventory";
 import summaryRouter from "./summary";
+import purchasingResponsesRouter from "./purchasing-responses";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(weeksRouter);
 router.use(ordersRouter);
 router.use(inventoryRouter);
 router.use(summaryRouter);
+router.use(purchasingResponsesRouter);
 
 export default router;
