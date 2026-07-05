@@ -151,9 +151,12 @@ export default function WeekDetail() {
         toast({ title: "Грешка при импорт", description: res.error, variant: "destructive" });
         return;
       }
+      const descParts = [`Импортирани ${res.imported} реда`];
+      if (res.materialsMissing > 0) descParts.push(`${res.materialsMissing} липсващи материала — ${res.materialsCreated} добавени`);
+      if (res.skipped) descParts.push(`пропуснати ${res.skipped}`);
       toast({
         title: importDialogType === "file5" ? "File 5 импортиран" : "File 1B импортиран",
-        description: `Импортирани ${res.imported} реда${res.skipped ? `, пропуснати ${res.skipped}` : ""}`,
+        description: descParts.join(", "),
       });
       queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
       closeImportDialog();

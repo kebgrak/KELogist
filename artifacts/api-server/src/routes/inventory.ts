@@ -77,6 +77,8 @@ router.post("/inventory/import", requireAuth, requireRole("admin", "logistic"), 
   const sampleRow = rows[0] ?? {};
   let imported = 0;
   let skipped = 0;
+  let materialsMissing = 0;
+  let materialsCreated = 0;
   const errors: string[] = [];
   const wId = parseInt(weekId, 10);
 
@@ -90,11 +92,13 @@ router.post("/inventory/import", requireAuth, requireRole("admin", "logistic"), 
     try {
       let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
       if (!mat) {
+        materialsMissing++;
         const desc = detectDescription(row) || partNumber;
         const [created] = await db.insert(materialsTable)
           .values({ partNumber, description: desc, unit: "бр." })
           .returning();
         mat = created;
+        materialsCreated++;
       }
       await db.insert(inventoryItemsTable).values({ weekId: wId, materialId: mat.id, quantity: String(quantity), source: "file5" });
       imported++;
@@ -105,7 +109,10 @@ router.post("/inventory/import", requireAuth, requireRole("admin", "logistic"), 
   }
 
   await db.update(weeksTable).set({ inventoryImported: true }).where(eq(weeksTable.id, wId));
-  res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Imported ${imported} inventory items` });
+  const parts: string[] = [`Импортирани ${imported} реда`];
+  if (materialsMissing > 0) parts.push(`${materialsMissing} липсващи материала — ${materialsCreated} добавени`);
+  if (skipped > 0) parts.push(`${skipped} пропуснати`);
+  res.json({ imported, skipped, materialsMissing, materialsCreated, errors, fileHeaders, sampleRow, message: parts.join(", ") });
 });
 
 router.post("/inventory/import-additions", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
@@ -118,6 +125,8 @@ router.post("/inventory/import-additions", requireAuth, requireRole("admin", "lo
   const sampleRow = rows[0] ?? {};
   let imported = 0;
   let skipped = 0;
+  let materialsMissing = 0;
+  let materialsCreated = 0;
   const errors: string[] = [];
   const wId = parseInt(weekId, 10);
 
@@ -129,11 +138,13 @@ router.post("/inventory/import-additions", requireAuth, requireRole("admin", "lo
     try {
       let [mat] = await db.select().from(materialsTable).where(eq(materialsTable.partNumber, partNumber));
       if (!mat) {
+        materialsMissing++;
         const desc = detectDescription(row) || partNumber;
         const [created] = await db.insert(materialsTable)
           .values({ partNumber, description: desc, unit: "бр." })
           .returning();
         mat = created;
+        materialsCreated++;
       }
 
       const [existing] = await db
@@ -155,7 +166,10 @@ router.post("/inventory/import-additions", requireAuth, requireRole("admin", "lo
   }
 
   await db.update(weeksTable).set({ ordersImported: true }).where(eq(weeksTable.id, wId));
-  res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Added ${imported} inventory items from File 1B` });
+  const parts: string[] = [`Добавени ${imported} реда от File 1B`];
+  if (materialsMissing > 0) parts.push(`${materialsMissing} липсващи материала — ${materialsCreated} добавени`);
+  if (skipped > 0) parts.push(`${skipped} пропуснати`);
+  res.json({ imported, skipped, materialsMissing, materialsCreated, errors, fileHeaders, sampleRow, message: parts.join(", ") });
 });
 
 router.post("/inventory/reset-all", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
