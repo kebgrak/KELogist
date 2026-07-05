@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { useGetCurrentWeek, useGetMaterialSummary } from "@workspace/api-client-react";
+import { useGetCurrentWeek, useGetMaterialSummary, useListWeeks } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { Calendar, PlusCircle, Loader2, AlertTriangle } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import type { SummaryRow } from "@workspace/api-client-react";
 
@@ -61,7 +62,22 @@ function computeRisk(row: SummaryRow, resp: PurchasingResponse): RiskResult {
 export default function Dashboard() {
   const { token } = useAuth();
   const { data: currentWeek, isLoading: isLoadingWeek } = useGetCurrentWeek();
-  const weekId = currentWeek?.id;
+  const { data: weeks, isLoading: isLoadingWeeks } = useListWeeks();
+
+  const [selectedWeekId, setSelectedWeekId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedWeekId && currentWeek?.id) {
+      setSelectedWeekId(currentWeek.id);
+    }
+  }, [currentWeek?.id, selectedWeekId]);
+
+  const sortedWeeks = [...(weeks || [])].sort(
+    (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+  );
+
+  const selectedWeek = sortedWeeks.find(w => w.id === selectedWeekId) || currentWeek;
+  const weekId = selectedWeek?.id;
 
   const { data: summary, isLoading: isLoadingSummary } = useGetMaterialSummary(
     weekId || "",
