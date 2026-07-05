@@ -15,7 +15,7 @@ A full-stack production order and materials management system for manufacturing 
 ## Default credentials
 
 - Username: `admin`
-- Password: `KeAdm26!`
+- Password: stored in the `ADMIN_PASSWORD` Secret — never write the actual value in this file or in code. To (re)seed/reset the admin user with the current value of that secret, run `pnpm --filter @workspace/scripts run seed-admin`.
 
 ## Stack
 
