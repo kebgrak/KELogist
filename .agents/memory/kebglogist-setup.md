@@ -12,3 +12,10 @@ Required steps, in order:
 
 **Why:** The app has three services (frontend, API, mockup-sandbox canvas) each needing their own workflow; a failing workflow or empty DB looks like an app bug but is actually an environment-bootstrap gap.
 **How to apply:** When asked to "debug and run the app" on a project with no workflows yet, check install state and DB row counts before digging into application code.
+
+## Admin password must live in Secrets, not in replit.md
+
+Never write the actual admin/login password in replit.md or any committed file — it's a plaintext credential in git history that anyone with repo access can read. Store it as the `ADMIN_PASSWORD` Secret and seed/reset the DB row via `pnpm --filter @workspace/scripts run seed-admin` (`scripts/src/seed-admin.ts`), which bcrypt-hashes the secret's value into the `users` table.
+
+**Why:** A user caught this after the password was documented in plaintext during initial setup — replit.md is committed alongside the code, so the credential was exposed the moment it was written down.
+**How to apply:** When seeding or documenting any application login credential (not just this project's), default to Secrets + a seed script reading `process.env.<NAME>`, and only ever describe *where* the secret lives in docs, never its value.
