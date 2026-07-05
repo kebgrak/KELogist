@@ -4,8 +4,8 @@ import { useLocation, Redirect } from "wouter";
 
 const ALLOWED_PATHS: Record<string, string[]> = {
   admin: [],
-  logistic: ["/dashboard", "/materials", "/products", "/weekly", "/summary", "/settings"],
-  purchasing: ["/dashboard", "/summary"],
+  logistic: ["/dashboard", "/materials", "/products", "/weekly", "/summary"],
+  purchasing: ["/dashboard", "/weekly", "/summary"],
 };
 
 function hasAccess(role: string, path: string): boolean {

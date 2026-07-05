@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, purchasingResponsesTable, weeksTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -24,7 +24,7 @@ router.get("/purchasing-responses", requireAuth, async (req, res): Promise<void>
   })));
 });
 
-router.post("/purchasing-responses", requireAuth, async (req, res): Promise<void> => {
+router.post("/purchasing-responses", requireAuth, requireRole("admin", "purchasing"), async (req, res): Promise<void> => {
   const { weekId, materialId, responseType, quantity, cwWeek } = req.body as {
     weekId?: string;
     materialId?: string;
@@ -72,7 +72,7 @@ router.post("/purchasing-responses", requireAuth, async (req, res): Promise<void
   });
 });
 
-router.delete("/purchasing-responses/:weekId/:materialId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/purchasing-responses/:weekId/:materialId", requireAuth, requireRole("admin", "purchasing"), async (req, res): Promise<void> => {
   const wId = parseInt(req.params.weekId, 10);
   const mId = parseInt(req.params.materialId, 10);
   if (isNaN(wId) || isNaN(mId)) { res.status(400).json({ error: "Invalid weekId or materialId" }); return; }

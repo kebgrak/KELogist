@@ -1,11 +1,11 @@
 import { Router, type IRouter } from "express";
 import { db, bomEntriesTable, materialsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
-router.get("/products/:id/bom", requireAuth, async (req, res): Promise<void> => {
+router.get("/products/:id/bom", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const productId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(productId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -35,7 +35,7 @@ router.get("/products/:id/bom", requireAuth, async (req, res): Promise<void> => 
   );
 });
 
-router.post("/products/:id/bom", requireAuth, async (req, res): Promise<void> => {
+router.post("/products/:id/bom", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const productId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(productId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -62,7 +62,7 @@ router.post("/products/:id/bom", requireAuth, async (req, res): Promise<void> =>
   });
 });
 
-router.patch("/products/:id/bom/:bomId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/products/:id/bom/:bomId", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const productId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   const bomId = parseInt(Array.isArray(req.params.bomId) ? req.params.bomId[0] : req.params.bomId, 10);
   if (isNaN(productId) || isNaN(bomId)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -90,7 +90,7 @@ router.patch("/products/:id/bom/:bomId", requireAuth, async (req, res): Promise<
   });
 });
 
-router.delete("/products/:id/bom/:bomId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/products/:id/bom/:bomId", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const productId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   const bomId = parseInt(Array.isArray(req.params.bomId) ? req.params.bomId[0] : req.params.bomId, 10);
   if (isNaN(productId) || isNaN(bomId)) { res.status(400).json({ error: "Invalid id" }); return; }

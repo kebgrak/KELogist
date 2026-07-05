@@ -1,13 +1,13 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, productsTable, weeksTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
-router.get("/orders", requireAuth, async (req, res): Promise<void> => {
+router.get("/orders", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { weekId, type } = req.query as { weekId?: string; type?: string };
 
   const rows = await db
@@ -38,7 +38,7 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
   res.json(rows.map((o) => ({ ...o, id: String(o.id), weekId: String(o.weekId), productId: String(o.productId), quantity: parseFloat(o.quantity) })));
 });
 
-router.post("/orders", requireAuth, async (req, res): Promise<void> => {
+router.post("/orders", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { weekId, productId, quantity, type, notes } = req.body as {
     weekId: string; productId: string; quantity: number; type: string; notes?: string;
   };
@@ -66,7 +66,7 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
   });
 });
 
-router.post("/orders/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+router.post("/orders/import", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
   const { weekId } = req.body as { weekId?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
@@ -100,7 +100,7 @@ router.post("/orders/import", requireAuth, upload.single("file"), async (req, re
   res.json({ imported, skipped, errors, message: `Imported ${imported} orders` });
 });
 
-router.patch("/orders/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/orders/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -125,7 +125,7 @@ router.patch("/orders/:id", requireAuth, async (req, res): Promise<void> => {
   });
 });
 
-router.delete("/orders/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/orders/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 

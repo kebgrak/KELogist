@@ -48,3 +48,14 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   }
   next();
 }
+
+export function requireRole(...roles: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const user = (req as Request & { user?: JwtPayload }).user;
+    if (!user || !roles.includes(user.username)) {
+      res.status(403).json({ error: "Forbidden: insufficient permissions" });
+      return;
+    }
+    next();
+  };
+}

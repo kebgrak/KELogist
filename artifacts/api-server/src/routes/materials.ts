@@ -1,13 +1,13 @@
 import { Router, type IRouter } from "express";
 import { db, materialsTable } from "@workspace/db";
 import { eq, ilike, or } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer, writeXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
 
-router.get("/materials", requireAuth, async (req, res): Promise<void> => {
+router.get("/materials", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { search } = req.query as { search?: string };
 
   let rows;
@@ -24,7 +24,7 @@ router.get("/materials", requireAuth, async (req, res): Promise<void> => {
   res.json(rows.map((m) => ({ ...m, id: String(m.id) })));
 });
 
-router.post("/materials", requireAuth, async (req, res): Promise<void> => {
+router.post("/materials", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { partNumber, description, unit, notes } = req.body as { partNumber: string; description: string; unit?: string; notes?: string };
 
   if (!partNumber || !description) {
@@ -40,7 +40,7 @@ router.post("/materials", requireAuth, async (req, res): Promise<void> => {
   res.status(201).json({ ...mat, id: String(mat.id) });
 });
 
-router.post("/materials/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+router.post("/materials/import", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) {
     res.status(400).json({ error: "No file uploaded" });
     return;
@@ -80,7 +80,7 @@ router.post("/materials/import", requireAuth, upload.single("file"), async (req,
   res.json({ imported, skipped, errors, message: `Imported ${imported} materials` });
 });
 
-router.get("/materials/export", requireAuth, async (req, res): Promise<void> => {
+router.get("/materials/export", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const rows = await db.select().from(materialsTable).orderBy(materialsTable.partNumber);
 
   const data = rows.map((m) => ({
@@ -96,7 +96,7 @@ router.get("/materials/export", requireAuth, async (req, res): Promise<void> => 
   res.send(buffer);
 });
 
-router.get("/materials/:id", requireAuth, async (req, res): Promise<void> => {
+router.get("/materials/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -106,7 +106,7 @@ router.get("/materials/:id", requireAuth, async (req, res): Promise<void> => {
   res.json({ ...mat, id: String(mat.id) });
 });
 
-router.patch("/materials/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/materials/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -129,7 +129,7 @@ router.patch("/materials/:id", requireAuth, async (req, res): Promise<void> => {
   res.json({ ...mat, id: String(mat.id) });
 });
 
-router.delete("/materials/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/materials/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 

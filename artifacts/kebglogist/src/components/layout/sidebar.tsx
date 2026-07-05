@@ -10,7 +10,6 @@ import {
   Settings,
   LogOut,
   ShieldCheck,
-  ClipboardList,
 } from "lucide-react";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -28,13 +27,12 @@ export function Sidebar() {
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["admin", "logistic", "purchasing"] },
     { name: "Materials", href: "/materials", icon: Package, roles: ["admin", "logistic"] },
     { name: "Products", href: "/products", icon: Boxes, roles: ["admin", "logistic"] },
-    { name: "Weekly Cycles", href: "/weekly", icon: CalendarDays, roles: ["admin", "logistic"] },
-    { name: "Summary", href: "/summary", icon: ClipboardList, roles: ["purchasing"] },
+    { name: "Weekly Cycles", href: "/weekly", icon: CalendarDays, roles: ["admin", "logistic", "purchasing"] },
   ].filter(item => item.roles.includes(role));
 
   const adminNav = [
     { name: "Users", href: "/admin", icon: ShieldCheck, roles: ["admin"] },
-    { name: "Settings", href: "/settings", icon: Settings, roles: ["admin", "logistic"] },
+    { name: "Settings", href: "/settings", icon: Settings, roles: ["admin"] },
   ].filter(item => item.roles.includes(role));
 
   const renderLink = (item: { name: string; href: string; icon: React.ElementType }) => {

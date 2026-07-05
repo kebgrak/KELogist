@@ -76,6 +76,11 @@ router.post("/auth/change-password", requireAuth, async (req, res): Promise<void
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
 
+  if (user.username === "admin") {
+    res.status(403).json({ error: "The admin password can only be changed via Replit Secrets (ADMIN_PASSWORD)" });
+    return;
+  }
+
   const valid = await bcrypt.compare(currentPassword, user.passwordHash);
   if (!valid) { res.status(400).json({ error: "Current password is incorrect" }); return; }
 
@@ -105,6 +110,11 @@ router.put("/admin/users/:id/password", requireAuth, requireAdmin, async (req, r
 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+  if (user.username === "admin") {
+    res.status(403).json({ error: "The admin password can only be changed via Replit Secrets (ADMIN_PASSWORD)" });
+    return;
+  }
 
   const hash = await bcrypt.hash(newPassword, 12);
   await db.update(usersTable).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(usersTable.id, id));

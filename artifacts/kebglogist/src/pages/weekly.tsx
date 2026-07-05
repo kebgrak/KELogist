@@ -61,7 +61,9 @@ export default function Weekly() {
   const [isResetting, setIsResetting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const role = user?.role || "logistic";
+  const canManage = role === "admin" || role === "logistic";
 
   const { data: weeks, isLoading } = useListWeeks();
   const createMutation = useCreateWeek();
@@ -123,21 +125,23 @@ export default function Weekly() {
           <h2 className="text-3xl font-bold tracking-tight">Weekly Processing</h2>
           <p className="text-muted-foreground">Manage production weeks and material requirements</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => setIsResetConfirmOpen(true)}
-            disabled={isResetting || !activeWeek}
-            className="text-destructive border-destructive/40 hover:bg-destructive/10"
-          >
-            {isResetting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
-            Нулирай всички наличности
-          </Button>
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            New Week
-          </Button>
-        </div>
+        {canManage && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsResetConfirmOpen(true)}
+              disabled={isResetting || !activeWeek}
+              className="text-destructive border-destructive/40 hover:bg-destructive/10"
+            >
+              {isResetting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+              Нулирай всички наличности
+            </Button>
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              New Week
+            </Button>
+          </div>
+        )}
       </div>
 
       <Card>

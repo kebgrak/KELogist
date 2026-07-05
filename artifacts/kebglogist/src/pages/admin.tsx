@@ -107,20 +107,26 @@ export default function Admin() {
                         </CardDescription>
                       </div>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => setExpandedId(isExpanded ? null : user.id)}
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      Смяна на парола
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </Button>
+                    {user.username === "admin" ? (
+                      <span className="text-xs text-muted-foreground italic px-1">
+                        Управлява се само чрез Secrets
+                      </span>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => setExpandedId(isExpanded ? null : user.id)}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Смяна на парола
+                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </Button>
+                    )}
                   </div>
                 </CardHeader>
 
-                {isExpanded && (
+                {isExpanded && user.username !== "admin" && (
                   <CardContent className="pt-0 pb-5 px-5">
                     <div className="border-t pt-4 space-y-3">
                       <div className="space-y-1.5">

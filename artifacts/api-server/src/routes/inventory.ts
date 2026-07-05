@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, inventoryItemsTable, materialsTable, weeksTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer } from "../lib/excel";
 
@@ -30,7 +30,7 @@ function detectDescription(row: Record<string, unknown>): string {
   return String(v ?? "").trim();
 }
 
-router.post("/inventory/file-preview", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+router.post("/inventory/file-preview", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
   const rows = await readXlsxBuffer(req.file.buffer);
   const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
@@ -67,7 +67,7 @@ router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
   );
 });
 
-router.post("/inventory/import", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+router.post("/inventory/import", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
   const { weekId, partNumberCol, quantityCol } = req.body as { weekId?: string; partNumberCol?: string; quantityCol?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
@@ -108,7 +108,7 @@ router.post("/inventory/import", requireAuth, upload.single("file"), async (req,
   res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Imported ${imported} inventory items` });
 });
 
-router.post("/inventory/import-additions", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+router.post("/inventory/import-additions", requireAuth, requireRole("admin", "logistic"), upload.single("file"), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
   const { weekId, partNumberCol, quantityCol } = req.body as { weekId?: string; partNumberCol?: string; quantityCol?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
@@ -158,7 +158,7 @@ router.post("/inventory/import-additions", requireAuth, upload.single("file"), a
   res.json({ imported, skipped, errors, fileHeaders, sampleRow, message: `Added ${imported} inventory items from File 1B` });
 });
 
-router.post("/inventory/reset-all", requireAuth, async (req, res): Promise<void> => {
+router.post("/inventory/reset-all", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { weekId } = req.body as { weekId?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
   const wId = parseInt(weekId, 10);

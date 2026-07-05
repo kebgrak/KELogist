@@ -52,7 +52,9 @@ export default function WeekDetail() {
   const weekId = params.weekId;
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const role = user?.role || "logistic";
+  const canManage = role === "admin" || role === "logistic";
 
   const [productSearch, setProductSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<{ id: string; code: string; name: string } | null>(null);
@@ -256,6 +258,7 @@ export default function WeekDetail() {
         </Link>
       </div>
 
+      {canManage && (
       <div className="grid gap-6 md:grid-cols-2">
         <Card className={week.inventoryImported ? "border-green-200 bg-green-50/10" : ""}>
           <CardHeader>
@@ -289,6 +292,7 @@ export default function WeekDetail() {
           </CardContent>
         </Card>
       </div>
+      )}
 
       <Dialog open={importDialogType !== null} onOpenChange={(open) => { if (!open) closeImportDialog(); }}>
         <DialogContent className="max-w-2xl">
@@ -401,6 +405,7 @@ export default function WeekDetail() {
         </DialogContent>
       </Dialog>
 
+      {canManage && (
       <Card>
         <CardHeader>
           <CardTitle>3. Enter Production Orders</CardTitle>
@@ -496,6 +501,7 @@ export default function WeekDetail() {
           )}
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -511,7 +517,7 @@ export default function WeekDetail() {
                   <TableHead className="w-[140px]">Product Code</TableHead>
                   <TableHead>Product Name</TableHead>
                   <TableHead className="w-[100px] text-right">Quantity</TableHead>
-                  <TableHead className="w-[60px] text-right">Del</TableHead>
+                  {canManage && <TableHead className="w-[60px] text-right">Del</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -526,11 +532,13 @@ export default function WeekDetail() {
                       <TableCell className="font-mono text-sm">{order.productCode}</TableCell>
                       <TableCell>{order.productName}</TableCell>
                       <TableCell className="text-right font-medium">{order.quantity}</TableCell>
+                      {canManage && (
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity text-destructive" onClick={() => handleDeleteOrder(order.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}

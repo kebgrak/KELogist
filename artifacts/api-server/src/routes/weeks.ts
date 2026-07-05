@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, weeksTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -10,7 +10,7 @@ router.get("/weeks", requireAuth, async (_req, res): Promise<void> => {
   res.json(rows.map((w) => ({ ...w, id: String(w.id) })));
 });
 
-router.post("/weeks", requireAuth, async (req, res): Promise<void> => {
+router.post("/weeks", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const { label, startDate } = req.body as { label: string; startDate: string };
   if (!label || !startDate) { res.status(400).json({ error: "label and startDate are required" }); return; }
 

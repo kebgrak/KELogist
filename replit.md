@@ -14,8 +14,18 @@ A full-stack production order and materials management system for manufacturing 
 
 ## Default credentials
 
-- Username: `admin`
-- Password: stored in the `ADMIN_PASSWORD` Secret — never write the actual value in this file or in code. To (re)seed/reset the admin user with the current value of that secret, run `pnpm --filter @workspace/scripts run seed-admin`.
+- Usernames: `admin`, `logistic`, `purchasing`
+- Passwords: stored in the `ADMIN_PASSWORD`, `LOGISTIC_PASSWORD`, `PURCHASING_PASSWORD` Secrets — never write the actual values in this file or in code. To (re)seed/reset users with the current secret values, run `pnpm --filter @workspace/scripts run seed-admin`.
+- There is no username field on login — the password alone identifies the user, and the backend derives the account (and its role) from which password matched.
+
+## Roles & permissions
+
+There is no `role` DB column — role is literally the username, both in the JWT payload and in frontend checks (`role === "admin" | "logistic" | "purchasing"`).
+
+- **admin** — full access to everything, including Users/Settings. Reserved/Secrets-only account: its password can never be changed in-app (`/auth/change-password` and `/admin/users/:id/password` both reject with 403 if the target is `admin`). The Settings page only shows an informational card for this reason.
+- **logistic** — sees and can operate all operational menus (Dashboard, Materials, Products, Weekly Cycles, Summary). Can only *view* "Purchasing отговор" in the week Summary — cannot submit/edit it (enforced both by hiding edit UI and by `requireRole("admin","purchasing")` on the purchasing-responses write routes).
+- **purchasing** — sees only Dashboard + Weekly Cycles (which links into Summary). Cannot manage inventory imports, orders, or materials/products (frontend hides those controls; backend blocks with `requireRole("admin","logistic")` on materials/products/bom/orders/inventory routes and `POST /weeks`). Can only give/edit "Purchasing отговор".
+- Users/Settings menus are admin-only in the sidebar and route guard (`app-layout.tsx` ALLOWED_PATHS).
 
 ## Stack
 
