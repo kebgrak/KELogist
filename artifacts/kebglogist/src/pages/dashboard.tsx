@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import type { SummaryRow } from "@workspace/api-client-react";
+import { nowInAppTimezone } from "@/lib/timezone";
 
 type ResponseType = "quantity" | "in_clarification" | "cw_week";
 interface PurchasingResponse {
@@ -38,7 +39,7 @@ function computeRisk(row: SummaryRow, resp: PurchasingResponse): RiskResult {
   const totalNeeded = urgentNeeded + futureNeeded;
 
   if (resp.responseType === "cw_week") {
-    const currentWeek = getISOWeekNumber(new Date());
+    const currentWeek = getISOWeekNumber(nowInAppTimezone());
     const nextWeek = currentWeek + 1;
     const cw = resp.cwWeek ?? 0;
     if (cw === nextWeek) {
@@ -164,8 +165,10 @@ export default function Dashboard() {
             <SelectContent>
               {sortedWeeks.map((w) => (
                 <SelectItem key={w.id} value={w.id}>
-                  {w.label}
-                  {currentWeek?.id === w.id ? " (текуща)" : ""}
+                  <span className={currentWeek?.id !== w.id ? "text-muted-foreground" : ""}>
+                    {w.label}
+                    {currentWeek?.id === w.id ? " (текуща)" : " (архив)"}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

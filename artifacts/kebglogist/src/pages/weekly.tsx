@@ -25,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { nowInAppTimezone, formatDateInAppTimezone } from "@/lib/timezone";
 
 function getISOWeekNumber(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -35,11 +36,11 @@ function getISOWeekNumber(date: Date): number {
 }
 
 function getMondayOfNextWeek(): string {
-  const today = new Date();
-  const day = today.getDay();
+  const today = nowInAppTimezone();
+  const day = today.getUTCDay();
   const daysUntilNextMonday = day === 0 ? 1 : 8 - day;
   const nextMonday = new Date(today);
-  nextMonday.setDate(today.getDate() + daysUntilNextMonday);
+  nextMonday.setUTCDate(today.getUTCDate() + daysUntilNextMonday);
   return nextMonday.toISOString().split("T")[0];
 }
 
@@ -183,7 +184,7 @@ export default function Weekly() {
                           {week.label}
                         </div>
                       </TableCell>
-                      <TableCell>{new Date(week.startDate).toLocaleDateString()}</TableCell>
+                      <TableCell>{formatDateInAppTimezone(week.startDate)}</TableCell>
                       <TableCell>
                         <Badge variant={week.status === "active" ? "default" : "secondary"}>
                           {week.status}

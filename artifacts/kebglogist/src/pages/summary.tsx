@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Loader2, Download, AlertCircle, CheckCircle2, Save } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { nowInAppTimezone } from "@/lib/timezone";
 
 type ResponseType = "quantity" | "in_clarification" | "cw_week";
 
@@ -28,7 +29,7 @@ function getISOWeekNumber(date: Date): number {
 }
 
 function getUpcomingWeeks(count = 10): { week: number; label: string }[] {
-  const current = getISOWeekNumber(new Date());
+  const current = getISOWeekNumber(nowInAppTimezone());
   return Array.from({ length: count }, (_, i) => ({ week: current + i, label: `CW${current + i}` }));
 }
 

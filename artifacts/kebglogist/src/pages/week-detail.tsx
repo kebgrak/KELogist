@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { formatDateInAppTimezone } from "@/lib/timezone";
 import { useParams, Link } from "wouter";
 import {
   useGetWeek,
@@ -250,7 +251,7 @@ export default function WeekDetail() {
               <h2 className="text-3xl font-bold tracking-tight">{week.label}</h2>
               <Badge variant={week.status === "active" ? "default" : "secondary"}>{week.status}</Badge>
             </div>
-            <p className="text-muted-foreground">Starts: {new Date(week.startDate).toLocaleDateString()}</p>
+            <p className="text-muted-foreground">Starts: {formatDateInAppTimezone(week.startDate)}</p>
           </div>
         </div>
         <Link href={`/summary/${week.id}`}>
