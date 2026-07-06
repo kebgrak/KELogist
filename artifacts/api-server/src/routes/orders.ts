@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer } from "../lib/excel";
+import { assertWeekIsActive } from "../lib/week-guard";
 
 const router: IRouter = Router();
 
@@ -48,6 +49,9 @@ router.post("/orders", requireAuth, requireRole("admin", "logistic"), async (req
     return;
   }
 
+  const guard = await assertWeekIsActive(parseInt(weekId, 10));
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
+
   const [order] = await db
     .insert(ordersTable)
     .values({ weekId: parseInt(weekId, 10), productId: parseInt(productId, 10), quantity: String(quantity), type, notes: notes ?? null })
@@ -70,6 +74,9 @@ router.post("/orders/import", requireAuth, requireRole("admin", "logistic"), upl
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
   const { weekId } = req.body as { weekId?: string };
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
+
+  const guard = await assertWeekIsActive(parseInt(weekId, 10));
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
 
   const rows = await readXlsxBuffer(req.file.buffer);
 
@@ -104,6 +111,12 @@ router.patch("/orders/:id", requireAuth, requireRole("admin", "logistic"), async
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
+  const [existingOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+  if (!existingOrder) { res.status(404).json({ error: "Order not found" }); return; }
+
+  const guard = await assertWeekIsActive(existingOrder.weekId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
+
   const updates = req.body as { quantity?: number; type?: string; notes?: string };
   const setData: Record<string, unknown> = {};
   if (updates.quantity != null) setData.quantity = String(updates.quantity);
@@ -128,6 +141,12 @@ router.patch("/orders/:id", requireAuth, requireRole("admin", "logistic"), async
 router.delete("/orders/:id", requireAuth, requireRole("admin", "logistic"), async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [existingOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+  if (!existingOrder) { res.status(404).json({ error: "Order not found" }); return; }
+
+  const guard = await assertWeekIsActive(existingOrder.weekId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
 
   await db.delete(ordersTable).where(eq(ordersTable.id, id));
   res.sendStatus(204);

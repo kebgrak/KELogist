@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { upload } from "../lib/upload";
 import { readXlsxBuffer } from "../lib/excel";
+import { assertWeekIsActive } from "../lib/week-guard";
 
 const router: IRouter = Router();
 
@@ -82,6 +83,9 @@ router.post("/inventory/import", requireAuth, requireRole("admin", "logistic"), 
   const errors: string[] = [];
   const wId = parseInt(weekId, 10);
 
+  const guard = await assertWeekIsActive(wId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
+
   await db.delete(inventoryItemsTable).where(and(eq(inventoryItemsTable.weekId, wId), eq(inventoryItemsTable.source, "file5")));
 
   for (const row of rows) {
@@ -130,6 +134,9 @@ router.post("/inventory/import-additions", requireAuth, requireRole("admin", "lo
   const errors: string[] = [];
   const wId = parseInt(weekId, 10);
 
+  const guard = await assertWeekIsActive(wId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
+
   for (const row of rows) {
     const partNumber = partNumberCol ? String(row[partNumberCol] ?? "").trim() : detectPartNumber(row);
     const quantity = partNumberCol && quantityCol ? parseFloat(String(row[quantityCol] ?? "0")) : detectQuantity(row);
@@ -177,6 +184,9 @@ router.post("/inventory/reset-all", requireAuth, requireRole("admin", "logistic"
   if (!weekId) { res.status(400).json({ error: "weekId is required" }); return; }
   const wId = parseInt(weekId, 10);
   if (isNaN(wId)) { res.status(400).json({ error: "Invalid weekId" }); return; }
+
+  const guard = await assertWeekIsActive(wId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
 
   await db.delete(inventoryItemsTable).where(eq(inventoryItemsTable.weekId, wId));
   await db.update(weeksTable).set({ inventoryImported: false }).where(eq(weeksTable.id, wId));

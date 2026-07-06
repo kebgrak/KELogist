@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, weeksTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, ne } from "drizzle-orm";
 import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -18,6 +18,8 @@ router.post("/weeks", requireAuth, requireRole("admin", "logistic"), async (req,
     .insert(weeksTable)
     .values({ label, startDate: new Date(startDate), status: "active", inventoryImported: false, ordersImported: false })
     .returning();
+
+  await db.update(weeksTable).set({ status: "closed" }).where(ne(weeksTable.id, week.id));
 
   res.status(201).json({ ...week, id: String(week.id) });
 });

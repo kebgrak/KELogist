@@ -56,10 +56,12 @@ export default function Summary() {
   const [saving, setSaving] = useState<Record<string, boolean>>({});
 
   const role = user?.role || "logistic";
-  const canEditPurchasing = role === "purchasing" || role === "admin";
 
   const { data: week, isLoading: isWeekLoading } = useGetWeek(weekId || "", { query: { enabled: !!weekId } });
   const { data: summary, isLoading: isSummaryLoading } = useGetMaterialSummary(weekId || "", { query: { enabled: !!weekId } });
+
+  const isActiveWeek = week?.status === "active";
+  const canEditPurchasing = (role === "purchasing" || role === "admin") && isActiveWeek;
 
   useEffect(() => {
     if (!weekId || !token) return;
@@ -170,6 +172,12 @@ export default function Summary() {
           </Button>
         </div>
       </div>
+
+      {!isActiveWeek && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          Тази седмица е архивирана. Резултатът е замразен и отговорите на доставчика не могат да бъдат променяни.
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-4">
         <Card>

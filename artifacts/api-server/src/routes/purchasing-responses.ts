@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, purchasingResponsesTable, weeksTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import { assertWeekIsActive } from "../lib/week-guard";
 
 const router: IRouter = Router();
 
@@ -42,6 +43,9 @@ router.post("/purchasing-responses", requireAuth, requireRole("admin", "purchasi
   const mId = parseInt(materialId, 10);
   if (isNaN(wId) || isNaN(mId)) { res.status(400).json({ error: "Invalid weekId or materialId" }); return; }
 
+  const guard = await assertWeekIsActive(wId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
+
   const [upserted] = await db
     .insert(purchasingResponsesTable)
     .values({
@@ -76,6 +80,9 @@ router.delete("/purchasing-responses/:weekId/:materialId", requireAuth, requireR
   const wId = parseInt(req.params.weekId, 10);
   const mId = parseInt(req.params.materialId, 10);
   if (isNaN(wId) || isNaN(mId)) { res.status(400).json({ error: "Invalid weekId or materialId" }); return; }
+
+  const guard = await assertWeekIsActive(wId);
+  if (!guard.ok) { res.status(guard.status).json({ error: guard.error }); return; }
 
   await db
     .delete(purchasingResponsesTable)

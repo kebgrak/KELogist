@@ -56,6 +56,8 @@ export default function WeekDetail() {
   const { token, user } = useAuth();
   const role = user?.role || "logistic";
   const canManage = role === "admin" || role === "logistic";
+  const isActiveWeek = week?.status === "active";
+  const canEditWeek = canManage && isActiveWeek;
 
   const [productSearch, setProductSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<{ id: string; code: string; name: string } | null>(null);
@@ -262,7 +264,13 @@ export default function WeekDetail() {
         </Link>
       </div>
 
-      {canManage && (
+      {canManage && !isActiveWeek && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          Тази седмица е архивирана. Данните за наличности и поръчки са заключени и не могат да бъдат променяни, за да остане резултатът за тази седмица непроменен.
+        </div>
+      )}
+
+      {canEditWeek && (
       <div className="grid gap-6 md:grid-cols-2">
         <Card className={week.inventoryImported ? "border-green-200 bg-green-50/10" : ""}>
           <CardHeader>
@@ -409,7 +417,7 @@ export default function WeekDetail() {
         </DialogContent>
       </Dialog>
 
-      {canManage && (
+      {canEditWeek && (
       <Card>
         <CardHeader>
           <CardTitle>3. Enter Production Orders</CardTitle>
@@ -521,7 +529,7 @@ export default function WeekDetail() {
                   <TableHead className="w-[140px]">Product Code</TableHead>
                   <TableHead>Product Name</TableHead>
                   <TableHead className="w-[100px] text-right">Quantity</TableHead>
-                  {canManage && <TableHead className="w-[60px] text-right">Del</TableHead>}
+                  {canEditWeek && <TableHead className="w-[60px] text-right">Del</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -536,7 +544,7 @@ export default function WeekDetail() {
                       <TableCell className="font-mono text-sm">{order.productCode}</TableCell>
                       <TableCell>{order.productName}</TableCell>
                       <TableCell className="text-right font-medium">{order.quantity}</TableCell>
-                      {canManage && (
+                      {canEditWeek && (
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity text-destructive" onClick={() => handleDeleteOrder(order.id)}>
                           <Trash2 className="h-4 w-4" />
