@@ -99,7 +99,7 @@ export default function Dashboard() {
       .finally(() => setLoadingResponses(false));
   }, [weekId, token]);
 
-  if (isLoadingWeek) {
+  if (isLoadingWeek || isLoadingWeeks) {
     return (
       <div className="p-8 flex justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -107,7 +107,7 @@ export default function Dashboard() {
     );
   }
 
-  if (!currentWeek) {
+  if (!selectedWeek) {
     return (
       <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
@@ -154,13 +154,26 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-          <p className="text-muted-foreground">Материали в риск — {currentWeek.label}</p>
+          <p className="text-muted-foreground">Материали в риск — {selectedWeek.label}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href={`/weekly/${currentWeek.id}`}>
+          <Select value={selectedWeek.id} onValueChange={(id) => setSelectedWeekId(id)}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sortedWeeks.map((w) => (
+                <SelectItem key={w.id} value={w.id}>
+                  {w.label}
+                  {currentWeek?.id === w.id ? " (текуща)" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Link href={`/weekly/${selectedWeek.id}`}>
             <Button variant="outline">Manage Week</Button>
           </Link>
-          <Link href={`/summary/${currentWeek.id}`}>
+          <Link href={`/summary/${selectedWeek.id}`}>
             <Button>View Summary</Button>
           </Link>
         </div>
