@@ -8,6 +8,7 @@ A full-stack production order and materials management system for manufacturing 
 - `pnpm --filter @workspace/kebglogist run dev` — run the frontend (port 25553)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
+- `pnpm run test` — run the API integration test suite (vitest)
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string, `SESSION_SECRET` — JWT signing key
@@ -65,6 +66,21 @@ There is no `role` DB column — role is literally the username, both in the JWT
 ## User preferences
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
+
+## Tests
+
+Integration tests live in `artifacts/api-server/src/test/`. Run with `pnpm run test` from the workspace root.
+
+- `auth.test.ts` — login for all 3 roles, bad/missing password, query-param token rejection, bearer header acceptance
+- `imports.test.ts` — inventory + orders import: auth errors, missing file/weekId, role restrictions
+- `export.test.ts` — summary export: auth, 404 on nonexistent week, 200+xlsx on valid week
+
+Tests require `ADMIN_PASSWORD`, `LOGISTIC_PASSWORD`, `PURCHASING_PASSWORD`, and `SESSION_SECRET` to be set (they are, as Replit Secrets).
+
+## Security
+
+- Auth is header-only: `Authorization: Bearer <token>`. Query-param tokens (`?token=...`) are rejected with 401.
+- Export buttons (Materials, Products, Summary) use `fetch()` with an `Authorization` header — tokens are never exposed in URLs, browser history, or server logs.
 
 ## Gotchas
 

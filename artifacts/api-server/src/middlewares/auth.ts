@@ -19,11 +19,10 @@ export function signToken(payload: JwtPayload): string {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  const queryToken = typeof req.query.token === "string" ? req.query.token : null;
 
   const token = authHeader?.startsWith("Bearer ")
     ? authHeader.slice(7)
-    : queryToken;
+    : null;
 
   if (!token) {
     res.status(401).json({ error: "Unauthorized" });

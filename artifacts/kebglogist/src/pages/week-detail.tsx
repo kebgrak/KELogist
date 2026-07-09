@@ -56,6 +56,8 @@ export default function WeekDetail() {
   const { token, user } = useAuth();
   const role = user?.role || "logistic";
   const canManage = role === "admin" || role === "logistic";
+  const { data: week, isLoading: isWeekLoading } = useGetWeek(weekId || "", { query: { enabled: !!weekId } as any });
+  const { data: orders, isLoading: isOrdersLoading } = useListOrders({ weekId: weekId || "" }, { query: { enabled: !!weekId } as any });
   const isActiveWeek = week?.status === "active";
   const canEditWeek = canManage && isActiveWeek;
 
@@ -75,8 +77,6 @@ export default function WeekDetail() {
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
-  const { data: week, isLoading: isWeekLoading } = useGetWeek(weekId || "", { query: { enabled: !!weekId } });
-  const { data: orders, isLoading: isOrdersLoading } = useListOrders({ weekId: weekId || "" }, { query: { enabled: !!weekId } });
   const { data: products } = useListProducts({});
 
   const filteredProducts = useMemo(() => {

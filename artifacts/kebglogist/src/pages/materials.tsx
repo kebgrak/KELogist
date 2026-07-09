@@ -152,11 +152,15 @@ export default function Materials() {
               </Button>
             </label>
           </div>
-          <Button variant="outline" asChild>
-            <a href={`/api/materials/export?token=${token}`} target="_blank" rel="noopener noreferrer">
-              <FileDown className="w-4 h-4 mr-2" />
-              Export Excel
-            </a>
+          <Button variant="outline" onClick={async () => {
+            const res = await fetch("/api/materials/export", { headers: { Authorization: `Bearer ${token}` } });
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a"); a.href = url; a.download = "materials.xlsx"; a.click();
+            URL.revokeObjectURL(url);
+          }}>
+            <FileDown className="w-4 h-4 mr-2" />
+            Export Excel
           </Button>
           <Button onClick={onOpenCreate}>
             <Plus className="w-4 h-4 mr-2" />

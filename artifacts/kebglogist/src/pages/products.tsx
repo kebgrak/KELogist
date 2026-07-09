@@ -153,11 +153,15 @@ export default function Products() {
             {isImporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
             Import BOMs
           </Button>
-          <Button variant="outline" asChild>
-            <a href={`/api/products/export?token=${token}`} target="_blank" rel="noopener noreferrer">
-              <FileDown className="w-4 h-4 mr-2" />
-              Export BOMs
-            </a>
+          <Button variant="outline" onClick={async () => {
+            const res = await fetch("/api/products/export", { headers: { Authorization: `Bearer ${token}` } });
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a"); a.href = url; a.download = "products.xlsx"; a.click();
+            URL.revokeObjectURL(url);
+          }}>
+            <FileDown className="w-4 h-4 mr-2" />
+            Export BOMs
           </Button>
           <Button onClick={onOpenCreate}>
             <Plus className="w-4 h-4 mr-2" />

@@ -82,7 +82,7 @@ export default function Dashboard() {
 
   const { data: summary, isLoading: isLoadingSummary } = useGetMaterialSummary(
     weekId || "",
-    { query: { enabled: !!weekId } }
+    { query: { enabled: !!weekId } as any }
   );
 
   const [purchasingResponses, setPurchasingResponses] = useState<PurchasingResponse[]>([]);
@@ -228,7 +228,7 @@ export default function Dashboard() {
                   <TableRow key={row.materialId} className="bg-red-50/30 dark:bg-red-950/10">
                     <TableCell className="font-medium font-mono text-sm">{row.partNumber}</TableCell>
                     <TableCell className="text-sm">{row.description}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{"—"}</TableCell>
                     <TableCell className="text-right font-semibold">
                       {risk.urgentOK ? (
                         <span className="text-green-600">OK</span>

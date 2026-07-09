@@ -57,8 +57,8 @@ export default function Summary() {
 
   const role = user?.role || "logistic";
 
-  const { data: week, isLoading: isWeekLoading } = useGetWeek(weekId || "", { query: { enabled: !!weekId } });
-  const { data: summary, isLoading: isSummaryLoading } = useGetMaterialSummary(weekId || "", { query: { enabled: !!weekId } });
+  const { data: week, isLoading: isWeekLoading } = useGetWeek(weekId || "", { query: { enabled: !!weekId } as any });
+  const { data: summary, isLoading: isSummaryLoading } = useGetMaterialSummary(weekId || "", { query: { enabled: !!weekId } as any });
 
   const isActiveWeek = week?.status === "active";
   const canEditPurchasing = (role === "purchasing" || role === "admin") && isActiveWeek;
@@ -165,10 +165,14 @@ export default function Summary() {
               : <><CheckCircle2 className="w-4 h-4 text-green-500" /> Всички материали са достатъчни</>
             }
           </div>
-          <Button asChild>
-            <a href={`/api/summary/${weekId}/export?token=${token}`} target="_blank" rel="noopener noreferrer">
-              <Download className="w-4 h-4 mr-2" />Export to Excel
-            </a>
+          <Button onClick={async () => {
+            const res = await fetch(`/api/summary/${weekId}/export`, { headers: { Authorization: `Bearer ${token}` } });
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a"); a.href = url; a.download = `summary-week-${weekId}.xlsx`; a.click();
+            URL.revokeObjectURL(url);
+          }}>
+            <Download className="w-4 h-4 mr-2" />Export to Excel
           </Button>
         </div>
       </div>
@@ -252,8 +256,8 @@ export default function Summary() {
                       <TableCell className="text-muted-foreground">{row.unit || "-"}</TableCell>
                       <TableCell className="text-right font-medium text-orange-600">{row.requiredUrgent.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-medium text-blue-600">{row.requiredFuture.toFixed(2)}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{(row.stock5 ?? 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{(row.stock1b ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{"—"}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{"—"}</TableCell>
                       <TableCell className="text-right font-semibold">{row.inStock.toFixed(2)}</TableCell>
                       <TableCell className={`text-right font-semibold ${urgentShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.urgentOrder > 0 ? "+" : ""}{row.urgentOrder.toFixed(2)}
@@ -261,7 +265,7 @@ export default function Summary() {
                       <TableCell className={`text-right font-bold ${futureShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.futureOrder > 0 ? "+" : ""}{row.futureOrder.toFixed(2)}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{"—"}</TableCell>
                       <TableCell>
                         {!canEditPurchasing ? (
                           <div className="py-1 px-1">

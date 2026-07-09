@@ -99,7 +99,7 @@ router.get("/admin/users", requireAuth, requireAdmin, async (_req, res): Promise
 });
 
 router.put("/admin/users/:id/password", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid user id" }); return; }
 
   const { newPassword } = req.body as { newPassword?: string };

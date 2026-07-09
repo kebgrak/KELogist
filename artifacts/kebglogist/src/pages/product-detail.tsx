@@ -27,12 +27,12 @@ export default function ProductDetail() {
 
   const { data: product, isLoading: isProductLoading } = useGetProduct(
     productId || "",
-    { query: { enabled: !!productId } }
+    { query: { enabled: !!productId } as any }
   );
 
   const { data: bomEntries, isLoading: isBomLoading } = useListBomEntries(
     productId || "",
-    { query: { enabled: !!productId } }
+    { query: { enabled: !!productId } as any }
   );
 
   const { data: allMaterials } = useListMaterials({});
@@ -84,7 +84,7 @@ export default function ProductDetail() {
   const handleDelete = (entryId: string) => {
     if (confirm("Delete this BOM entry?")) {
       deleteMutation.mutate(
-        { id: entryId },
+        { id: productId || "", bomId: entryId },
         {
           onSuccess: () => {
             toast({ title: "BOM entry deleted" });
