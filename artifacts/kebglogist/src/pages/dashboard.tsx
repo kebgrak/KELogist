@@ -155,7 +155,7 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-          <p className="text-muted-foreground">Материали в риск — {selectedWeek.label}</p>
+          <p className="text-muted-foreground">Materials at risk — {selectedWeek.label}</p>
         </div>
         <div className="flex items-center gap-3">
           <Select value={selectedWeek.id} onValueChange={(id) => setSelectedWeekId(id)}>
@@ -167,7 +167,7 @@ export default function Dashboard() {
                 <SelectItem key={w.id} value={w.id}>
                   <span className={currentWeek?.id !== w.id ? "text-muted-foreground" : ""}>
                     {w.label}
-                    {currentWeek?.id === w.id ? " (текуща)" : " (архив)"}
+                    {currentWeek?.id === w.id ? " (current)" : " (archived)"}
                   </span>
                 </SelectItem>
               ))}
@@ -186,24 +186,24 @@ export default function Dashboard() {
         <CardHeader className="py-4">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-destructive" />
-            <CardTitle className="text-lg">Материали в риск</CardTitle>
+            <CardTitle className="text-lg">Materials at risk</CardTitle>
             {!isLoading && (
               <span className="ml-auto text-sm text-muted-foreground">
-                {atRiskRows.length === 0 ? "Няма материали в риск" : `${atRiskRows.length} материала`}
+                {atRiskRows.length === 0 ? "No materials at risk" : `${atRiskRows.length} material(s)`}
               </span>
             )}
           </div>
           <CardDescription>
-            На база отговорите от Purchasing — материали, от които ще получим по-малко от заявеното
+            Based on Purchasing responses — materials we will receive less of than requested
           </CardDescription>
         </CardHeader>
         <div className="border-t overflow-x-auto">
           <Table className="min-w-max">
             <TableHeader className="bg-muted/80 sticky top-0 backdrop-blur-sm z-10">
               <TableRow>
-                <TableHead className="w-[140px]">Материал</TableHead>
-                <TableHead className="min-w-[200px]">Описание</TableHead>
-                <TableHead className="min-w-[200px]">Продукти в риск</TableHead>
+                <TableHead className="w-[140px]">Material</TableHead>
+                <TableHead className="min-w-[200px]">Description</TableHead>
+                <TableHead className="min-w-[200px]">Products at risk</TableHead>
                 <TableHead className="w-[130px] text-right text-orange-600">Urgent</TableHead>
                 <TableHead className="w-[130px] text-right text-blue-600">Future</TableHead>
               </TableRow>
@@ -219,8 +219,8 @@ export default function Dashboard() {
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                     {purchasingResponses.length === 0
-                      ? "Няма въведени отговори от Purchasing в Summary."
-                      : "Всички материали с отговори ще бъдат получени навреме."}
+                      ? "No Purchasing responses entered yet in the Summary."
+                      : "All materials with responses will be received on time."}
                   </TableCell>
                 </TableRow>
               ) : (

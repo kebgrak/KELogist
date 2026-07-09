@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: "Администратор",
+  admin: "Administrator",
   logistic: "Logistic",
   purchasing: "Purchasing",
 };

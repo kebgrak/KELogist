@@ -13,13 +13,13 @@ export default function Settings() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-primary" />
-            <CardTitle>Admin акаунт</CardTitle>
+            <CardTitle>Admin account</CardTitle>
           </div>
           <CardDescription>
-            Паролата на admin акаунта е защитена и се управлява само чрез Replit Secrets
-            (ADMIN_PASSWORD). Тя не може да бъде сменяна от приложението — това е нарочно,
-            за да остане admin резервен акаунт с пълен достъп, независим от ежедневната работа
-            на потребителите Logistic и Purchasing.
+            The admin account password is protected and managed exclusively via Replit Secrets
+            (ADMIN_PASSWORD). It cannot be changed from within the app — this is intentional,
+            so that the admin account remains a fallback account with full access, independent
+            of the day-to-day work of the Logistic and Purchasing users.
           </CardDescription>
         </CardHeader>
       </Card>

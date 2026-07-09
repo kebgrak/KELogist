@@ -88,7 +88,7 @@ export default function Summary() {
       });
       setResponses(prev => ({ ...prev, [materialId]: { ...state, dirty: false } }));
     } catch {
-      toast({ title: "Грешка при запис", variant: "destructive" });
+      toast({ title: "Failed to save", variant: "destructive" });
     } finally {
       setSaving(prev => ({ ...prev, [materialId]: false }));
     }
@@ -101,7 +101,7 @@ export default function Summary() {
       await fetch(`/api/purchasing-responses/${weekId}/${materialId}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
       setResponses(prev => { const next = { ...prev }; delete next[materialId]; return next; });
     } catch {
-      toast({ title: "Грешка при изтриване", variant: "destructive" });
+      toast({ title: "Failed to delete", variant: "destructive" });
     } finally {
       setSaving(prev => ({ ...prev, [materialId]: false }));
     }
@@ -161,8 +161,8 @@ export default function Summary() {
         <div className="flex items-center gap-3">
           <div className="px-4 py-2 bg-background border rounded-md text-sm font-medium flex items-center gap-2">
             {shortageRowsCount > 0
-              ? <><AlertCircle className="w-4 h-4 text-destructive" /> {shortageRowsCount} материала с недостиг</>
-              : <><CheckCircle2 className="w-4 h-4 text-green-500" /> Всички материали са достатъчни</>
+              ? <><AlertCircle className="w-4 h-4 text-destructive" /> {shortageRowsCount} material(s) with shortage</>
+              : <><CheckCircle2 className="w-4 h-4 text-green-500" /> All materials are sufficient</>
             }
           </div>
           <Button onClick={async () => {
@@ -179,7 +179,7 @@ export default function Summary() {
 
       {!isActiveWeek && (
         <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-          Тази седмица е архивирана. Резултатът е замразен и отговорите на доставчика не могат да бъдат променяни.
+          This week is archived. The result is frozen and supplier responses can no longer be edited.
         </div>
       )}
 
@@ -197,7 +197,7 @@ export default function Summary() {
           <CardContent><div className="text-2xl font-bold">{totals.totalInStock.toFixed(2)}</div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Future order (нето)</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Future order (net)</CardTitle></CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold ${totals.totalFutureOrder < 0 ? "text-destructive" : "text-green-600"}`}>
               {totals.totalFutureOrder > 0 ? "+" : ""}{totals.totalFutureOrder.toFixed(2)}
@@ -209,10 +209,10 @@ export default function Summary() {
       <Card>
         <CardHeader className="py-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Детайлна разбивка</CardTitle>
+            <CardTitle className="text-lg">Detailed breakdown</CardTitle>
             <Button variant={shortagesOnly ? "destructive" : "outline"} size="sm" onClick={() => setShortagesOnly(v => !v)}>
               <AlertCircle className="w-4 h-4 mr-1.5" />
-              {shortagesOnly ? `Само недостиг (${shortageRowsCount})` : "Покажи само недостиг"}
+              {shortagesOnly ? `Shortages only (${shortageRowsCount})` : "Show shortages only"}
             </Button>
           </div>
         </CardHeader>
@@ -230,15 +230,15 @@ export default function Summary() {
                 <TableHead className="w-[110px] text-right font-semibold">Total Stock</TableHead>
                 <TableHead className="w-[120px] text-right">Urgent order</TableHead>
                 <TableHead className="w-[120px] text-right">Future order</TableHead>
-                <TableHead className="min-w-[160px]">Part of</TableHead>
-                <TableHead className="min-w-[200px]">Purchasing отговор</TableHead>
+                <TableHead className="min-w-[160px]">Used in</TableHead>
+                <TableHead className="min-w-[200px]">Purchasing response</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={12} className="h-24 text-center text-muted-foreground">
-                    {shortagesOnly ? "Няма материали с недостиг." : "No materials required for this week's orders."}
+                    {shortagesOnly ? "No materials with shortage." : "No materials required for this week's orders."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -278,9 +278,9 @@ export default function Summary() {
                                 <SelectTrigger className="h-7 text-xs flex-1"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="none">—</SelectItem>
-                                  <SelectItem value="quantity">Количество</SelectItem>
+                                  <SelectItem value="quantity">Quantity</SelectItem>
                                   <SelectItem value="in_clarification">In clarification</SelectItem>
-                                  <SelectItem value="cw_week">CW седмица</SelectItem>
+                                  <SelectItem value="cw_week">CW week</SelectItem>
                                 </SelectContent>
                               </Select>
                               {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground shrink-0" />}
@@ -289,7 +289,7 @@ export default function Summary() {
                               <div className="flex items-center gap-1">
                                 <Input
                                   type="number" min={0} className="h-7 text-xs"
-                                  placeholder="Количество..."
+                                  placeholder="Quantity..."
                                   value={resp.quantity ?? ""}
                                   onChange={(e) => handleQuantityChange(row.materialId, e.target.value)}
                                   onBlur={() => handleQuantityBlur(row.materialId)}
@@ -304,7 +304,7 @@ export default function Summary() {
                             )}
                             {resp?.responseType === "cw_week" && (
                               <Select value={resp.cwWeek != null ? String(resp.cwWeek) : ""} onValueChange={(v) => handleCwWeekChange(row.materialId, Number(v))}>
-                                <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Изберете седмица" /></SelectTrigger>
+                                <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Select week" /></SelectTrigger>
                                 <SelectContent>
                                   {upcomingWeeks.map(w => <SelectItem key={w.week} value={String(w.week)}>{w.label}</SelectItem>)}
                                 </SelectContent>

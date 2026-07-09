@@ -37,8 +37,8 @@ interface FilePreview {
   totalRows: number;
 }
 
-const PN_PATTERNS = ["part number", "partnumber", "part_number", "материал", "артикул", "part no", "mat."];
-const QTY_PATTERNS = ["нал", "свободн", "quantity", "qty", "stock"];
+const PN_PATTERNS = ["part number", "partnumber", "part_number", "материал", "артикул", "part no", "mat.", "material", "article"];
+const QTY_PATTERNS = ["нал", "свободн", "quantity", "qty", "stock", "available", "free stock"];
 
 function autoDetectCol(headers: string[], patterns: string[]): string {
   for (const pat of patterns) {
@@ -125,7 +125,7 @@ export default function WeekDetail() {
       setPartNumCol(autoDetectCol(data.headers, PN_PATTERNS));
       setQtyCol(autoDetectCol(data.headers, QTY_PATTERNS));
     } catch {
-      toast({ title: "Неуспешна предварителна проверка на файла", variant: "destructive" });
+      toast({ title: "File preview failed", variant: "destructive" });
       setImportFile(null);
     } finally {
       setIsPreviewing(false);
@@ -151,20 +151,20 @@ export default function WeekDetail() {
       });
       const res = await resp.json();
       if (!resp.ok) {
-        toast({ title: "Грешка при импорт", description: res.error, variant: "destructive" });
+        toast({ title: "Import error", description: res.error, variant: "destructive" });
         return;
       }
-      const descParts = [`Импортирани ${res.imported} реда`];
-      if (res.materialsMissing > 0) descParts.push(`${res.materialsMissing} липсващи материала — ${res.materialsCreated} добавени`);
-      if (res.skipped) descParts.push(`пропуснати ${res.skipped}`);
+      const descParts = [`Imported ${res.imported} row(s)`];
+      if (res.materialsMissing > 0) descParts.push(`${res.materialsMissing} missing material(s) — ${res.materialsCreated} added`);
+      if (res.skipped) descParts.push(`${res.skipped} skipped`);
       toast({
-        title: importDialogType === "file5" ? "File 5 импортиран" : "File 1B импортиран",
+        title: importDialogType === "file5" ? "File 5 imported" : "File 1B imported",
         description: descParts.join(", "),
       });
       queryClient.invalidateQueries({ queryKey: [`/api/weeks/${weekId}`] });
       closeImportDialog();
     } catch {
-      toast({ title: "Грешка при импорт", variant: "destructive" });
+      toast({ title: "Import failed", variant: "destructive" });
     } finally {
       setIsImporting(false);
     }
@@ -205,21 +205,21 @@ export default function WeekDetail() {
           );
         });
       }
-      toast({ title: "Поръчките са запазени", description: `${pendingOrders.length} поръчки` });
+      toast({ title: "Orders saved", description: `${pendingOrders.length} order(s)` });
       setPendingOrders([]);
       queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
     } catch {
-      toast({ title: "Грешка при запазване", variant: "destructive" });
+      toast({ title: "Failed to save orders", variant: "destructive" });
     } finally {
       setIsConfirming(false);
     }
   };
 
   const handleDeleteOrder = (orderId: string) => {
-    if (confirm("Изтрий тази поръчка?")) {
+    if (confirm("Delete this order?")) {
       deleteOrderMutation.mutate({ id: orderId }, {
         onSuccess: () => {
-          toast({ title: "Поръчката е изтрита" });
+          toast({ title: "Order deleted" });
           queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
         }
       });
@@ -234,7 +234,7 @@ export default function WeekDetail() {
 
   const savedOrders = orders?.filter(o => o.type === "urgent" || o.type === "future") || [];
 
-  const dialogTitle = importDialogType === "file5" ? "Импорт File 5 — Складова наличност" : "Импорт File 1B — Постъпления";
+  const dialogTitle = importDialogType === "file5" ? "Import File 5 — Warehouse Stock" : "Import File 1B — Incoming Stock";
 
   const previewSampleValue = (col: string) => {
     if (!importPreview || !importPreview.rows[0]) return "—";
@@ -266,7 +266,7 @@ export default function WeekDetail() {
 
       {canManage && !isActiveWeek && (
         <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-          Тази седмица е архивирана. Данните за наличности и поръчки са заключени и не могат да бъдат променяни, за да остане резултатът за тази седмица непроменен.
+          This week is archived. Stock and order data are locked and cannot be edited to preserve the results for this week.
         </div>
       )}
 
@@ -278,7 +278,7 @@ export default function WeekDetail() {
               1. Import Inventory — File 5
               {week.inventoryImported ? <CheckCircle2 className="w-5 h-5 text-green-500" /> : <AlertCircle className="w-5 h-5 text-orange-500" />}
             </CardTitle>
-            <CardDescription>Качи File 5 — текуща складова наличност (заменя съществуващата)</CardDescription>
+            <CardDescription>Upload File 5 — current warehouse stock (replaces existing)</CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant={week.inventoryImported ? "outline" : "default"} className="w-full" onClick={() => openImportDialog("file5")}>
@@ -294,7 +294,7 @@ export default function WeekDetail() {
               2. Import Materials — File 1B
               {week.ordersImported ? <CheckCircle2 className="w-5 h-5 text-green-500" /> : <AlertCircle className="w-5 h-5 text-orange-500" />}
             </CardTitle>
-            <CardDescription>Качи File 1B — постъпления тази седмица (добавя към наличността)</CardDescription>
+            <CardDescription>Upload File 1B — incoming stock this week (adds to existing)</CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant={week.ordersImported ? "outline" : "default"} className="w-full" onClick={() => openImportDialog("file1b")}>
@@ -314,14 +314,14 @@ export default function WeekDetail() {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Excel файл</Label>
+              <Label>Excel file</Label>
               <div className="flex items-center gap-2">
                 <input type="file" id="inv-file-input" className="hidden" accept=".xlsx,.xls" onChange={handleFileChange} />
                 <label htmlFor="inv-file-input" className="flex-1">
                   <Button variant="outline" asChild className="w-full justify-start" disabled={isPreviewing}>
                     <span>
                       {isPreviewing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileUp className="w-4 h-4 mr-2" />}
-                      {importFile ? importFile.name : "Избери файл..."}
+                      {importFile ? importFile.name : "Choose file..."}
                     </span>
                   </Button>
                 </label>
@@ -336,15 +336,15 @@ export default function WeekDetail() {
             {importPreview && (
               <>
                 <p className="text-xs text-muted-foreground">
-                  Открити <span className="font-semibold text-foreground">{importPreview.headers.length}</span> колони, <span className="font-semibold text-foreground">{importPreview.totalRows}</span> реда. Избери коя колона съответства на Партиден номер и Количество:
+                  Found <span className="font-semibold text-foreground">{importPreview.headers.length}</span> column(s), <span className="font-semibold text-foreground">{importPreview.totalRows}</span> row(s). Select which columns correspond to Part Number and Quantity:
                 </p>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Партиден номер (Part Number)</Label>
+                    <Label>Part Number</Label>
                     <Select value={partNumCol} onValueChange={setPartNumCol}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Избери колона..." />
+                        <SelectValue placeholder="Select column..." />
                       </SelectTrigger>
                       <SelectContent>
                         {importPreview.headers.map(h => (
@@ -354,16 +354,16 @@ export default function WeekDetail() {
                     </Select>
                     {partNumCol && (
                       <p className="text-xs text-muted-foreground">
-                        Пример: <span className="font-mono font-semibold text-foreground">{previewSampleValue(partNumCol)}</span>
+                        Sample: <span className="font-mono font-semibold text-foreground">{previewSampleValue(partNumCol)}</span>
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label>Количество</Label>
+                    <Label>Quantity</Label>
                     <Select value={qtyCol} onValueChange={setQtyCol}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Избери колона..." />
+                        <SelectValue placeholder="Select column..." />
                       </SelectTrigger>
                       <SelectContent>
                         {importPreview.headers.map(h => (
@@ -373,7 +373,7 @@ export default function WeekDetail() {
                     </Select>
                     {qtyCol && (
                       <p className="text-xs text-muted-foreground">
-                        Пример: <span className="font-mono font-semibold text-foreground">{previewSampleValue(qtyCol)}</span>
+                        Sample: <span className="font-mono font-semibold text-foreground">{previewSampleValue(qtyCol)}</span>
                       </p>
                     )}
                   </div>
@@ -406,12 +406,12 @@ export default function WeekDetail() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={closeImportDialog} disabled={isImporting || isPreviewing}>Отказ</Button>
+            <Button variant="outline" onClick={closeImportDialog} disabled={isImporting || isPreviewing}>Cancel</Button>
             <Button
               onClick={handleImport}
               disabled={!importFile || !importPreview || !partNumCol || !qtyCol || isImporting}
             >
-              {isImporting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Импортиране...</> : "Импортирай"}
+              {isImporting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Importing...</> : "Import"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -16,7 +16,7 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) { setError("Въведете парола"); return; }
+    if (!password) { setError("Please enter a password"); return; }
     setIsLoading(true);
     setError(null);
 
@@ -28,13 +28,13 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Невалидна парола");
+        setError(data.error || "Invalid password");
         return;
       }
       login(data.token, data.user);
       setLocation("/dashboard");
     } catch {
-      setError("Грешка при свързване. Опитайте отново.");
+      setError("Connection error. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -55,7 +55,7 @@ export default function Login() {
             <div className="space-y-2">
               <Label htmlFor="password" className="flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" />
-                Парола
+                Password
               </Label>
               <Input
                 id="password"
@@ -72,7 +72,7 @@ export default function Login() {
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              {isLoading ? "Влизане..." : "Вход"}
+              {isLoading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
         </CardContent>

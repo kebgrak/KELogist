@@ -13,7 +13,7 @@ interface AdminUser {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: "Администратор",
+  admin: "Administrator",
   logistic: "Logistic",
   purchasing: "Purchasing",
 };
@@ -35,18 +35,18 @@ export default function Admin() {
     })
       .then(r => r.json())
       .then((data: AdminUser[]) => setUsers(data))
-      .catch(() => toast({ title: "Грешка при зареждане на потребители", variant: "destructive" }))
+      .catch(() => toast({ title: "Failed to load users", variant: "destructive" }))
       .finally(() => setLoading(false));
   }, [token]);
 
   const handleSave = async (user: AdminUser) => {
     const p = passwords[user.id];
     if (!p?.new || p.new.length < 8) {
-      toast({ title: "Паролата трябва да е поне 8 символа", variant: "destructive" });
+      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
       return;
     }
     if (p.new !== p.confirm) {
-      toast({ title: "Паролите не съвпадат", variant: "destructive" });
+      toast({ title: "Passwords do not match", variant: "destructive" });
       return;
     }
     setSaving(prev => ({ ...prev, [user.id]: true }));
@@ -58,14 +58,14 @@ export default function Admin() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: data.error || "Грешка", variant: "destructive" });
+        toast({ title: data.error || "Error", variant: "destructive" });
         return;
       }
-      toast({ title: `Паролата на ${user.username} е обновена`, description: "Промяната е запазена успешно." });
+      toast({ title: `Password for ${user.username} updated`, description: "The change has been saved." });
       setPasswords(prev => ({ ...prev, [user.id]: { new: "", confirm: "" } }));
       setExpandedId(null);
     } catch {
-      toast({ title: "Грешка при запис", variant: "destructive" });
+      toast({ title: "Failed to save", variant: "destructive" });
     } finally {
       setSaving(prev => ({ ...prev, [user.id]: false }));
     }
@@ -76,9 +76,9 @@ export default function Admin() {
       <div>
         <div className="flex items-center gap-2 mb-1">
           <ShieldCheck className="w-7 h-7 text-primary" />
-          <h2 className="text-3xl font-bold tracking-tight">Управление на потребители</h2>
+          <h2 className="text-3xl font-bold tracking-tight">User Management</h2>
         </div>
-        <p className="text-muted-foreground">Промяна на пароли за всички акаунти в системата</p>
+        <p className="text-muted-foreground">Change passwords for all accounts in the system</p>
       </div>
 
       {loading ? (
@@ -109,7 +109,7 @@ export default function Admin() {
                     </div>
                     {user.username === "admin" ? (
                       <span className="text-xs text-muted-foreground italic px-1">
-                        Управлява се само чрез Secrets
+                        Managed via Secrets only
                       </span>
                     ) : (
                       <Button
@@ -119,7 +119,7 @@ export default function Admin() {
                         onClick={() => setExpandedId(isExpanded ? null : user.id)}
                       >
                         <KeyRound className="w-3.5 h-3.5" />
-                        Смяна на парола
+                        Change password
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </Button>
                     )}
@@ -130,31 +130,31 @@ export default function Admin() {
                   <CardContent className="pt-0 pb-5 px-5">
                     <div className="border-t pt-4 space-y-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor={`new-${user.id}`}>Нова парола</Label>
+                        <Label htmlFor={`new-${user.id}`}>New password</Label>
                         <Input
                           id={`new-${user.id}`}
                           type="password"
-                          placeholder="Минимум 8 символа"
+                          placeholder="Minimum 8 characters"
                           value={p.new}
                           onChange={e => setPasswords(prev => ({ ...prev, [user.id]: { ...p, new: e.target.value } }))}
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor={`confirm-${user.id}`}>Потвърди паролата</Label>
+                        <Label htmlFor={`confirm-${user.id}`}>Confirm password</Label>
                         <Input
                           id={`confirm-${user.id}`}
                           type="password"
-                          placeholder="Повтори паролата"
+                          placeholder="Repeat password"
                           value={p.confirm}
                           onChange={e => setPasswords(prev => ({ ...prev, [user.id]: { ...p, confirm: e.target.value } }))}
                         />
                       </div>
                       {p.new && p.confirm && p.new !== p.confirm && (
-                        <p className="text-sm text-destructive">Паролите не съвпадат</p>
+                        <p className="text-sm text-destructive">Passwords do not match</p>
                       )}
                       {p.new && p.confirm && p.new === p.confirm && p.new.length >= 8 && (
                         <p className="text-sm text-green-600 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Паролите съвпадат
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Passwords match
                         </p>
                       )}
                       <div className="flex gap-2 pt-1">
@@ -164,14 +164,14 @@ export default function Admin() {
                           size="sm"
                         >
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
-                          Запази
+                          Save
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => { setExpandedId(null); setPasswords(prev => ({ ...prev, [user.id]: { new: "", confirm: "" } })); }}
                         >
-                          Отказ
+                          Cancel
                         </Button>
                       </div>
                     </div>

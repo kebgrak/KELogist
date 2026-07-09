@@ -120,12 +120,12 @@ export default function Products() {
       });
       const res = await resp.json();
       if (!resp.ok) {
-        toast({ title: "Грешка при импорт", description: res.error ?? "Неизвестна грешка", variant: "destructive" });
+        toast({ title: "Import error", description: res.error ?? "Unknown error", variant: "destructive" });
         return;
       }
       const hasErrors = Array.isArray(res.errors) && res.errors.length > 0;
       toast({
-        title: hasErrors ? "Импортът завърши с предупреждения" : "Импортът завърши",
+        title: hasErrors ? "Import completed with warnings" : "Import completed",
         description: res.message,
         variant: hasErrors ? "destructive" : "default",
       });
@@ -135,7 +135,7 @@ export default function Products() {
       setImportFile(null);
       setImportProductCode("");
     } catch {
-      toast({ title: "Грешка при импорт", variant: "destructive" });
+      toast({ title: "Import failed", variant: "destructive" });
     } finally {
       setIsImporting(false);
     }
@@ -245,21 +245,21 @@ export default function Products() {
       <Dialog open={isImportOpen} onOpenChange={(open) => { if (!isImporting) { setIsImportOpen(open); if (!open) { setImportFile(null); setImportProductCode(""); } } }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Импорт на БОМ от Excel</DialogTitle>
+            <DialogTitle>Import BOM from Excel</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="import-product-code">Код на продукт <span className="text-muted-foreground font-normal">(задължително)</span></Label>
+              <Label htmlFor="import-product-code">Product code <span className="text-muted-foreground font-normal">(required)</span></Label>
               <Input
                 id="import-product-code"
-                placeholder="напр. 10089473-000"
+                placeholder="e.g. 10089473-000"
                 value={importProductCode}
                 onChange={(e) => setImportProductCode(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">Всички редове от файла ще се групират под този продукт.</p>
+              <p className="text-xs text-muted-foreground">All rows from the file will be grouped under this product.</p>
             </div>
             <div className="space-y-1.5">
-              <Label>Excel файл</Label>
+              <Label>Excel file</Label>
               <div className="flex items-center gap-2">
                 <input
                   type="file"
@@ -272,7 +272,7 @@ export default function Products() {
                   <Button variant="outline" asChild className="w-full justify-start">
                     <span>
                       <FileUp className="w-4 h-4 mr-2" />
-                      {importFile ? importFile.name : "Избери файл..."}
+                      {importFile ? importFile.name : "Choose file..."}
                     </span>
                   </Button>
                 </label>
@@ -281,12 +281,12 @@ export default function Products() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsImportOpen(false)} disabled={isImporting}>Отказ</Button>
+            <Button variant="outline" onClick={() => setIsImportOpen(false)} disabled={isImporting}>Cancel</Button>
             <Button
               onClick={handleImportSubmit}
               disabled={!importFile || !importProductCode.trim() || isImporting}
             >
-              {isImporting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Импортиране...</> : "Импортирай"}
+              {isImporting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Importing...</> : "Import"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -107,13 +107,13 @@ export default function Weekly() {
       });
       if (!res.ok) throw new Error("Failed");
       toast({
-        title: "Наличностите са нулирани",
-        description: `Всички наличности за ${activeWeek.label} са изтрити.`,
+        title: "Stock reset",
+        description: `All stock entries for ${activeWeek.label} have been deleted.`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
     } catch {
-      toast({ title: "Грешка при нулиране", variant: "destructive" });
+      toast({ title: "Reset failed", variant: "destructive" });
     } finally {
       setIsResetting(false);
     }
@@ -135,7 +135,7 @@ export default function Weekly() {
               className="text-destructive border-destructive/40 hover:bg-destructive/10"
             >
               {isResetting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
-              Нулирай всички наличности
+              Reset all stock
             </Button>
             <Button onClick={() => setIsCreateOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
@@ -219,14 +219,14 @@ export default function Weekly() {
       <AlertDialog open={isResetConfirmOpen} onOpenChange={setIsResetConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Нулиране на всички наличности</AlertDialogTitle>
+            <AlertDialogTitle>Reset all stock</AlertDialogTitle>
             <AlertDialogDescription>
-              Сигурни ли сте? Това ще изтрие всички наличности за активната седмица
-              {activeWeek ? ` (${activeWeek.label})` : ""}. Действието не може да бъде отменено.
+              Are you sure? This will delete all stock entries for the active week
+              {activeWeek ? ` (${activeWeek.label})` : ""}. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Отказ</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleResetConfirmed}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
