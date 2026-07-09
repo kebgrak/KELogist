@@ -1,21 +1,25 @@
 ---
 name: KeBgLogist fresh-clone setup
-description: Steps needed to get the KeBgLogist app running after a fresh checkout/import (empty node_modules, empty DB).
+description: Steps needed after a fresh checkout/import before the app runs on Replit.
 ---
 
-On a fresh environment (e.g. after import or clone), the workspace had no workflows configured and the database had no rows, causing login to fail even though the app code was correct.
+## Steps to get running on Replit
 
-Required steps, in order:
-1. `pnpm install` at the repo root (per-package `node_modules/.bin` binaries like `vite`/`esbuild` don't exist until this runs — workflows started before install finishes will fail with "command not found" and just need a restart afterward, not a code fix).
-2. `pnpm --filter db run push` to sync the Drizzle schema to Postgres.
-3. Seed the `users` table — it starts empty, so the documented default login (admin / password in replit.md) will 401 until a matching bcrypt-hashed row exists. Insert manually via psql if no seed script exists in the repo.
+1. `pnpm install` — installs all workspace packages
+2. `pnpm --filter @workspace/db run push` — applies DB schema (Replit's built-in PostgreSQL; DATABASE_URL is auto-managed)
+3. Set secrets: `ADMIN_PASSWORD`, `LOGISTIC_PASSWORD`, `PURCHASING_PASSWORD` (SESSION_SECRET is also required but already present in most repls)
+4. `pnpm --filter @workspace/scripts run seed-admin` — creates the three user accounts
+5. Configure workflows with explicit env vars (the app throws at startup without them):
+   - API Server: `PORT=8080 pnpm --filter @workspace/api-server run dev` (console, port 8080)
+   - Frontend: `PORT=25553 BASE_PATH=/ pnpm --filter @workspace/kebglogist run dev` (webview, port 25553)
 
-**Why:** The app has three services (frontend, API, mockup-sandbox canvas) each needing their own workflow; a failing workflow or empty DB looks like an app bug but is actually an environment-bootstrap gap.
-**How to apply:** When asked to "debug and run the app" on a project with no workflows yet, check install state and DB row counts before digging into application code.
+**Why:** The artifact.toml files exist in the repo but Replit's workflow system doesn't auto-register them on import. Workflows must be configured via `configureWorkflow` with PORT and BASE_PATH injected explicitly — the app throws if either is missing.
 
-## Admin password must live in Secrets, not in replit.md
+## Vite proxy
+`artifacts/kebglogist/vite.config.ts` proxies `/api → http://127.0.0.1:8080` in dev. This was added during setup (not in the original repo) so that relative API calls from the frontend reach the Express server.
 
-Never write the actual admin/login password in replit.md or any committed file — it's a plaintext credential in git history that anyone with repo access can read. Store it as the `ADMIN_PASSWORD` Secret and seed/reset the DB row via `pnpm --filter @workspace/scripts run seed-admin` (`scripts/src/seed-admin.ts`), which bcrypt-hashes the secret's value into the `users` table.
+**How to apply:** After any fresh clone/import, verify this proxy block is present in the `server` section of vite.config.ts. If missing, add it.
 
-**Why:** A user caught this after the password was documented in plaintext during initial setup — replit.md is committed alongside the code, so the credential was exposed the moment it was written down.
-**How to apply:** When seeding or documenting any application login credential (not just this project's), default to Secrets + a seed script reading `process.env.<NAME>`, and only ever describe *where* the secret lives in docs, never its value.
+## Known issues (not yet fixed)
+- JWT tokens accepted via query params on export routes — leaks credentials into browser history/logs (see tech debt task)
+- No automated tests for auth / import / export flows
