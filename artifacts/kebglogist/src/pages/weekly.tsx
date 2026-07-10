@@ -231,7 +231,7 @@ export default function Weekly() {
               onClick={handleResetConfirmed}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Нулирай
+              Reset
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
