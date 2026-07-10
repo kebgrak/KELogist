@@ -210,9 +210,12 @@ export interface SummaryRow {
   unit?: string | null;
   requiredUrgent: number;
   requiredFuture: number;
+  stock5: number;
+  stock1b: number;
   inStock: number;
   urgentOrder: number;
   futureOrder: number;
+  partOf: string;
 }
 
 export type MaterialSummaryTotals = {

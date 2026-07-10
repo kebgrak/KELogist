@@ -33,10 +33,19 @@ interface RiskResult {
   futureDeficit: number;
 }
 
-function computeRisk(row: SummaryRow, resp: PurchasingResponse): RiskResult {
+function computeRisk(row: SummaryRow, resp: PurchasingResponse | null): RiskResult {
   const urgentNeeded = Math.max(0, -row.urgentOrder);
   const futureNeeded = Math.max(0, -row.futureOrder);
   const totalNeeded = urgentNeeded + futureNeeded;
+
+  if (!resp) {
+    return {
+      urgentOK: urgentNeeded === 0,
+      futureOK: totalNeeded === 0,
+      urgentDeficit: urgentNeeded,
+      futureDeficit: futureNeeded,
+    };
+  }
 
   if (resp.responseType === "cw_week") {
     const currentWeek = getISOWeekNumber(nowInAppTimezone());
@@ -140,8 +149,7 @@ export default function Dashboard() {
   if (summary) {
     for (const row of summary.rows) {
       const resp = responseMap.get(row.materialId);
-      if (!resp) continue;
-      const risk = computeRisk(row, resp);
+      const risk = computeRisk(row, resp ?? null);
       if (!risk.urgentOK || !risk.futureOK) {
         atRiskRows.push({ row, risk });
       }
@@ -228,7 +236,7 @@ export default function Dashboard() {
                   <TableRow key={row.materialId} className="bg-red-50/30 dark:bg-red-950/10">
                     <TableCell className="font-medium font-mono text-sm">{row.partNumber}</TableCell>
                     <TableCell className="text-sm">{row.description}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{"—"}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
                     <TableCell className="text-right font-semibold">
                       {risk.urgentOK ? (
                         <span className="text-green-600">OK</span>

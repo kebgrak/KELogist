@@ -1088,7 +1088,7 @@ components:
     # ─── SUMMARY ───────────────────────────────────────────────────────────────
     SummaryRow:
       type: object
-      required: [materialId, partNumber, description, requiredUrgent, requiredFuture, inStock, urgentOrder, futureOrder]
+      required: [materialId, partNumber, description, requiredUrgent, requiredFuture, stock5, stock1b, inStock, urgentOrder, futureOrder, partOf]
       properties:
         materialId:
           type: string
@@ -1102,12 +1102,18 @@ components:
           type: number
         requiredFuture:
           type: number
+        stock5:
+          type: number
+        stock1b:
+          type: number
         inStock:
           type: number
         urgentOrder:
           type: number
         futureOrder:
           type: number
+        partOf:
+          type: string
 
     MaterialSummary:
       type: object

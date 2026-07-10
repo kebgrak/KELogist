@@ -256,8 +256,8 @@ export default function Summary() {
                       <TableCell className="text-muted-foreground">{row.unit || "-"}</TableCell>
                       <TableCell className="text-right font-medium text-orange-600">{row.requiredUrgent.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-medium text-blue-600">{row.requiredFuture.toFixed(2)}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{"—"}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{"—"}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{row.stock5.toFixed(2)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{row.stock1b.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">{row.inStock.toFixed(2)}</TableCell>
                       <TableCell className={`text-right font-semibold ${urgentShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.urgentOrder > 0 ? "+" : ""}{row.urgentOrder.toFixed(2)}
@@ -265,7 +265,7 @@ export default function Summary() {
                       <TableCell className={`text-right font-bold ${futureShortage ? "text-destructive" : "text-green-600"}`}>
                         {row.futureOrder > 0 ? "+" : ""}{row.futureOrder.toFixed(2)}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{"—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{row.partOf || "—"}</TableCell>
                       <TableCell>
                         {!canEditPurchasing ? (
                           <div className="py-1 px-1">
