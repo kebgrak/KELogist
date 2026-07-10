@@ -169,7 +169,7 @@ export default function Summary() {
             const res = await fetch(`/api/summary/${weekId}/export`, { headers: { Authorization: `Bearer ${token}` } });
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
-            const a = document.createElement("a"); a.href = url; a.download = `summary-week-${weekId}.xlsx`; a.click();
+            const a = document.createElement("a"); a.href = url; a.download = `summary-${summary?.weekLabel ?? weekId}.xlsx`; a.click();
             URL.revokeObjectURL(url);
           }}>
             <Download className="w-4 h-4 mr-2" />Export to Excel

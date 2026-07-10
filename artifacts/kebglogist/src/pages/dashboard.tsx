@@ -3,7 +3,7 @@ import { useGetCurrentWeek, useGetMaterialSummary, useListWeeks } from "@workspa
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Calendar, PlusCircle, Loader2, AlertTriangle } from "lucide-react";
+import { Calendar, PlusCircle, Loader2, AlertTriangle, Download } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
@@ -196,10 +196,31 @@ export default function Dashboard() {
             <AlertTriangle className="w-5 h-5 text-destructive" />
             <CardTitle className="text-lg">Materials at risk</CardTitle>
             {!isLoading && (
-              <span className="ml-auto text-sm text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {atRiskRows.length === 0 ? "No materials at risk" : `${atRiskRows.length} material(s)`}
               </span>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              disabled={atRiskRows.length === 0}
+              onClick={async () => {
+                const res = await fetch(`/api/summary/${selectedWeek.id}/at-risk-export`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `materials-at-risk-${selectedWeek.label}.xlsx`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export to Excel
+            </Button>
           </div>
           <CardDescription>
             Based on Purchasing responses — materials we will receive less of than requested

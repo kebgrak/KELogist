@@ -774,6 +774,28 @@ paths:
                 type: string
                 format: binary
 
+  /summary/{weekId}/at-risk-export:
+    get:
+      operationId: exportAtRiskMaterials
+      tags: [summary]
+      summary: Export materials at risk as Excel file
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Excel file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
 components:
   securitySchemes:
     bearerAuth:

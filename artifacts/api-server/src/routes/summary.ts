@@ -1,10 +1,64 @@
 import { Router, type IRouter } from "express";
-import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable, productsTable } from "@workspace/db";
+import { db, weeksTable, ordersTable, bomEntriesTable, inventoryItemsTable, materialsTable, productsTable, purchasingResponsesTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { writeXlsxBuffer } from "../lib/excel";
 
 const router: IRouter = Router();
+
+function getISOWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+type PurchasingResponse = {
+  materialId: string;
+  responseType: "quantity" | "in_clarification" | "cw_week";
+  quantity: number | null;
+  cwWeek: number | null;
+};
+
+function computeRisk(
+  row: { urgentOrder: number; futureOrder: number },
+  resp: PurchasingResponse | null,
+): { urgentOK: boolean; futureOK: boolean; urgentDeficit: number; futureDeficit: number } {
+  const urgentNeeded = Math.max(0, -row.urgentOrder);
+  const futureNeeded = Math.max(0, -row.futureOrder);
+  const totalNeeded = urgentNeeded + futureNeeded;
+
+  if (!resp) {
+    return {
+      urgentOK: urgentNeeded === 0,
+      futureOK: totalNeeded === 0,
+      urgentDeficit: urgentNeeded,
+      futureDeficit: futureNeeded,
+    };
+  }
+
+  if (resp.responseType === "cw_week") {
+    const currentWeek = getISOWeekNumber(new Date());
+    const nextWeek = currentWeek + 1;
+    const cw = resp.cwWeek ?? 0;
+    if (cw === nextWeek) {
+      return { urgentOK: false, futureOK: true, urgentDeficit: urgentNeeded, futureDeficit: 0 };
+    }
+    return { urgentOK: false, futureOK: false, urgentDeficit: urgentNeeded, futureDeficit: futureNeeded };
+  }
+
+  const qty = resp.responseType === "in_clarification" ? 0 : (resp.quantity ?? 0);
+  const urgentOK = qty >= urgentNeeded;
+  const futureOK = qty >= totalNeeded;
+
+  return {
+    urgentOK,
+    futureOK,
+    urgentDeficit: urgentOK ? 0 : urgentNeeded - qty,
+    futureDeficit: futureOK ? 0 : futureNeeded,
+  };
+}
 
 async function computeSummary(weekId: number) {
   const [week] = await db.select().from(weeksTable).where(eq(weeksTable.id, weekId));
@@ -171,6 +225,47 @@ router.get("/summary/:weekId/export", requireAuth, async (req, res): Promise<voi
   const buffer = await writeXlsxBuffer(data, `Summary ${summary.weekLabel}`, [20, 40, 10, 16, 16, 12, 12, 14, 16, 14, 30]);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="summary-${summary.weekLabel}.xlsx"`);
+  res.send(buffer);
+});
+
+router.get("/summary/:weekId/at-risk-export", requireAuth, async (req, res): Promise<void> => {
+  const weekId = parseInt(Array.isArray(req.params.weekId) ? req.params.weekId[0] : req.params.weekId, 10);
+  if (isNaN(weekId)) { res.status(400).json({ error: "Invalid weekId" }); return; }
+
+  const summary = await computeSummary(weekId);
+  if (!summary) { res.status(404).json({ error: "Week not found" }); return; }
+
+  const responseRows = await db
+    .select()
+    .from(purchasingResponsesTable)
+    .where(eq(purchasingResponsesTable.weekId, weekId));
+
+  const responseMap = new Map<string, PurchasingResponse>(
+    responseRows.map((r) => [
+      String(r.materialId),
+      {
+        materialId: String(r.materialId),
+        responseType: r.responseType as PurchasingResponse["responseType"],
+        quantity: r.quantity != null ? parseFloat(r.quantity) : null,
+        cwWeek: r.cwWeek,
+      },
+    ])
+  );
+
+  const data = summary.rows
+    .map((r) => ({ row: r, risk: computeRisk(r, responseMap.get(r.materialId) ?? null) }))
+    .filter(({ risk }) => !risk.urgentOK || !risk.futureOK)
+    .map(({ row, risk }) => ({
+      "Part Number": row.partNumber,
+      "Description": row.description,
+      "Products at risk": row.partOf,
+      "Urgent deficit": risk.urgentOK ? 0 : Math.round(risk.urgentDeficit * 10000) / 10000,
+      "Future deficit": risk.futureOK ? 0 : Math.round(risk.futureDeficit * 10000) / 10000,
+    }));
+
+  const buffer = await writeXlsxBuffer(data, `At risk ${summary.weekLabel}`, [20, 40, 30, 16, 16]);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="materials-at-risk-${summary.weekLabel}.xlsx"`);
   res.send(buffer);
 });
 
